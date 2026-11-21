@@ -1,0 +1,4 @@
+Dockerfile
+.dockerignore
+tga-bff
+*.test

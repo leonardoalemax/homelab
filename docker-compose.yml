@@ -16,7 +16,7 @@ include:
     - ./services/apps/rdtclient.yml
     - ./services/apps/homeassistant.yml
     - ./services/apps/sharkord.yml
-    - ./services/apps/obs.yml
+    - ./services/apps/tga.yml
     - ./services/apps/github-mcp.yml
     - ./services/infra/filebrowser.yml
     - ./apps/remotes/cfnview/.homelab/service.yml

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050b1c"/><stop offset="1" stop-color="#16316b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6d365"/><stop offset="1" stop-color="#b8860b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1500" height="500" fill="url(#sky)"/>
+  <!-- stars -->
+  <g fill="#fff" fill-opacity=".7">
+    <circle cx="120" cy="60" r="2"/><circle cx="340" cy="120" r="1.5"/><circle cx="560" cy="50" r="2"/>
+    <circle cx="820" cy="90" r="1.5"/><circle cx="1010" cy="40" r="2"/><circle cx="1240" cy="110" r="1.5"/>
+    <circle cx="1400" cy="60" r="2"/><circle cx="700" cy="150" r="1"/><circle cx="260" cy="190" r="1"/>
+  </g>
+  <!-- grid / radar -->
+  <g fill="none" stroke="#3b6fd6" stroke-opacity=".25" stroke-width="2">
+    <circle cx="1130" cy="300" r="110"/><circle cx="1130" cy="300" r="190"/><circle cx="1130" cy="300" r="270"/>
+    <path d="M1130 20V500M860 300H1500"/>
+  </g>
+  <!-- mountains -->
+  <path d="M0 500 V360 L150 250 L260 340 L420 200 L600 350 L760 270 L900 380 L1060 290 L1240 400 L1380 320 L1500 380 V500 Z" fill="#0b3d25"/>
+  <path d="M0 500 V420 L180 330 L330 410 L520 310 L700 420 L880 350 L1040 430 L1220 360 L1500 440 V500 Z" fill="#146c43"/>
+  <rect y="470" width="1500" height="30" fill="#050b1c"/>
+  <!-- base gate -->
+  <path d="M660 470 V420 Q700 372 740 420 V470 Z" fill="#050b1c" stroke="#f2b705" stroke-width="5"/>
+  <!-- stripe -->
+  <rect x="0" y="468" width="1500" height="4" fill="#c8102e"/>
+  <!-- title -->
+  <g font-family="Helvetica Neue, Arial, sans-serif" font-weight="800">
+    <text x="90" y="215" font-size="120" fill="#f4f6ff" letter-spacing="14">JABURU</text>
+    <text x="94" y="268" font-size="22" fill="url(#gold)" letter-spacing="6" font-weight="600">BASE PRINCIPAL DA FEDERAÇÃO</text>
+    <text x="94" y="312" font-size="20" fill="#9db4ea" letter-spacing="6" font-weight="500">SETOR AMAZÔNIA · COMUNICAÇÕES</text>
+  </g>
+  <rect x="94" y="232" width="320" height="4" fill="#c8102e"/>
+</svg>

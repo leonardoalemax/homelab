@@ -1,0 +1,28 @@
+name: base
+
+services:
+    tga-bff:
+        build:
+            context: ../../apps/tga/bff
+        image: ${PREFIX}-tga-bff:latest
+        container_name: ${PREFIX}-tga-bff
+        environment:
+            - TGA_DATABASE_URL=${TGA_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/tga?sslmode=disable}
+            - TGA_ADMIN_USERNAME=${TGA_ADMIN_USERNAME:-admin}
+            - TGA_ADMIN_PASSWORD=${TGA_ADMIN_PASSWORD:-}
+            - TGA_NOTIFY_URL=${TGA_NOTIFY_URL:-}
+            - TZ=America/Sao_Paulo
+        ports:
+            - 3101:8080
+        restart: unless-stopped
+
+    tga-web:
+        build:
+            context: ../../apps/tga/web
+        image: ${PREFIX}-tga-web:latest
+        container_name: ${PREFIX}-tga-web
+        environment:
+            - TZ=America/Sao_Paulo
+        ports:
+            - 3100:3000
+        restart: unless-stopped

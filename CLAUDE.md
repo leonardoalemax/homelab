@@ -43,6 +43,7 @@ Arquivo de referência: [`.env.example`](.env.example)
 │       ├── maloja.yml          # Scrobbling server (Last.fm alternativo)
 │       └── scrobbler.yml       # multi-scrobbler (agrega fontes → Maloja)
 └── apps/
+    ├── tga/                    # Bolão do The Game Awards (web = Next.js, bff = Go; ver apps/tga/README.md)
     └── remotes/                # Apps externos clonados via sync.sh
         ├── remotes.conf        # Lista de repos git a clonar
         └── sync.sh             # Script de clone/pull dos remotes
@@ -65,12 +66,13 @@ Arquivo de referência: [`.env.example`](.env.example)
 | gamesontherocks | nginx:alpine | 8077 | Serve `$STORAGE/gamesontherocks` (acervo do podcast); povoado por `download.sh` |
 | maloja | krateng/maloja | 42010 | Dados em `$STORAGE/mljdata` |
 | scrobbler | foxxmd/multi-scrobbler | 9078 | Agrega fontes e envia para Maloja |
+| tga-web / tga-bff | build local (`apps/tga/`) | 3100 / 3101 | Bolão do TGA; usa o banco `tga` do postgres; `tga.<domínio>` |
 
 ## Nginx — templates de virtual hosts
 
 Cada serviço exposto externamente tem um arquivo `.conf.template` em `services/infra/nginx/templates/`. As variáveis `${SERVER_DOMAIN}` e `${SERVER_LOCAL_IP}` são injetadas via env no container nginx.
 
-Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`.
+Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `tga`.
 
 ## Apps remotos (`apps/remotes/`)
 
