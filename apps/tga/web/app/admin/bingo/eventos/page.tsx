@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import FaIcon from "@/components/FaIcon";
+import IconPicker from "@/components/IconPicker";
 import { api, errMsg } from "@/lib/api";
 
-type Ev = { id: number; label: string; happened: boolean; happenedAt: string | null; cards: number };
+type Ev = { id: number; label: string; description: string; icon: string; happened: boolean; happenedAt: string | null; cards: number };
 type Alert = { id: number; cardCode: string; line: string; name: string; username: string; event: string };
 
 export default function Eventos() {
@@ -15,6 +17,8 @@ export default function Eventos() {
   const [flash, setFlash] = useState<{ kind: "ok" | "warn"; text: string } | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [editLabel, setEditLabel] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editIcon, setEditIcon] = useState("");
 
   const load = useCallback(
     () =>
@@ -59,10 +63,18 @@ export default function Eventos() {
   async function add(ev: React.FormEvent) {
     ev.preventDefault();
     setError("");
-    const labels = text.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (labels.length === 0) return;
+    // uma linha por evento; depois de " | " vem a descrição (opcional) que aparece como tooltip na cartela
+    const events = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const i = l.indexOf("|");
+        return i < 0 ? { label: l, description: "" } : { label: l.slice(0, i).trim(), description: l.slice(i + 1).trim() };
+      });
+    if (events.length === 0) return;
     try {
-      await api("/admin/bingo/events", { method: "POST", body: { labels } });
+      await api("/admin/bingo/events", { method: "POST", body: { events } });
       setText("");
       load();
     } catch (err) {
@@ -91,11 +103,15 @@ export default function Eventos() {
           Coisas que podem acontecer na premiação. Escreva <b>um por linha</b>. Cada cartela sorteia {cardSize} deles,
           então cadastre bem mais que {cardSize} para as cartelas ficarem diferentes entre si.
         </p>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Opcional: coloque uma <b>descrição</b> depois de uma barra (<code>|</code>). Ela aparece como dica quando o usuário
+          passa o mouse ou toca na casa da cartela. Exemplo: <code>Alguém chora no discurso | vale lágrima de verdade, não só voz embargada</code>
+        </p>
         <textarea
           rows={5}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={"Alguém chora no discurso\nGeoff Keighley faz uma piada ruim\nUm anúncio de jogo novo"}
+          placeholder={"Alguém chora no discurso | vale lágrima de verdade\nGeoff Keighley faz uma piada ruim\nUm anúncio de jogo novo"}
           aria-label="Novos eventos"
         />
         <div className="row" style={{ marginTop: ".5rem" }}>
@@ -142,24 +158,38 @@ export default function Eventos() {
                   onSubmit={(ev) => {
                     ev.preventDefault();
                     run(async () => {
-                      await api(`/admin/bingo/events/${e.id}`, { method: "PUT", body: { label: editLabel } });
+                      await api(`/admin/bingo/events/${e.id}`, { method: "PUT", body: { label: editLabel, description: editDesc, icon: editIcon } });
                       setEditing(null);
                     });
                   }}
                 >
-                  <input value={editLabel} onChange={(ev) => setEditLabel(ev.target.value)} maxLength={120} autoFocus aria-label="Novo nome do evento" />
+                  <input value={editLabel} onChange={(ev) => setEditLabel(ev.target.value)} maxLength={120} autoFocus aria-label="Nome do evento" />
+                  <textarea
+                    rows={2}
+                    value={editDesc}
+                    onChange={(ev) => setEditDesc(ev.target.value)}
+                    maxLength={500}
+                    placeholder="Descrição (opcional): aparece como dica na cartela"
+                    aria-label="Descrição do evento"
+                    style={{ flexBasis: "100%" }}
+                  />
+                  <div style={{ flexBasis: "100%" }}>
+                    <IconPicker value={editIcon} onChange={setEditIcon} />
+                  </div>
                   <button type="submit" className="small">salvar</button>
                   <button type="button" className="ghost small" onClick={() => setEditing(null)}>cancelar</button>
                 </form>
               ) : (
                 <>
+                  <FaIcon icon={e.icon} className="ev-icon" />
                   {e.label} <span className="muted">· em {e.cards} cartela{e.cards === 1 ? "" : "s"}</span>
+                  {e.description && <div className="muted small-note" style={{ whiteSpace: "pre-wrap" }}>ⓘ {e.description}</div>}
                 </>
               )}
             </span>
             {editing !== e.id && (
               <>
-                <button className="ghost small" onClick={() => { setEditing(e.id); setEditLabel(e.label); }}>renomear</button>
+                <button className="ghost small" onClick={() => { setEditing(e.id); setEditLabel(e.label); setEditDesc(e.description); setEditIcon(e.icon); }}>editar</button>
                 <button
                   className="danger small"
                   disabled={e.cards > 0}

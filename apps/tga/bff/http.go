@@ -40,6 +40,7 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("POST /api/auth/logout", a.handleLogout)
 	m.HandleFunc("GET /api/ranking", a.handleRanking)
 	m.HandleFunc("GET /api/results", a.handleResults)
+	m.HandleFunc("GET /api/bingo/events", a.handlePublicEvents)
 
 	// usuário logado
 	m.HandleFunc("GET /api/me", a.auth("", a.handleMe))

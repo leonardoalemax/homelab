@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RuleEvents from "@/components/RuleEvents";
 
 export default function RegrasBingo() {
   return (
@@ -53,6 +54,11 @@ export default function RegrasBingo() {
           Só cartelas ativas valem e concorrem a bingos. Você pode ter várias cartelas, e há um limite de cartelas
           aguardando pagamento ao mesmo tempo.
         </p>
+      </section>
+
+      <section className="card">
+        <h2>Eventos do bingo</h2>
+        <RuleEvents />
       </section>
 
       <section className="card">

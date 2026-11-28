@@ -68,9 +68,11 @@ func lineLabel(kind string) string {
 // ---------- DTOs ----------
 
 type itemDTO struct {
-	Position int    `json:"position"`
-	Label    string `json:"label"`
-	Happened bool   `json:"happened"`
+	Position    int    `json:"position"`
+	Label       string `json:"label"`
+	Description string `json:"description"` // opcional; vira tooltip na casa
+	Icon        string `json:"icon"`        // opcional; "estilo:nome" do Font Awesome
+	Happened    bool   `json:"happened"`
 }
 
 type cardDTO struct {
@@ -123,7 +125,7 @@ func (a *App) loadCards(ctx context.Context, where string, args []any, showPendi
 	}
 
 	irows, err := a.db.Query(ctx, `
-		SELECT i.card_id, i.position, e.label, e.happened
+		SELECT i.card_id, i.position, e.label, e.description, e.icon, e.happened
 		FROM bingo_card_items i JOIN bingo_events e ON e.id = i.event_id
 		WHERE i.card_id = ANY($1) ORDER BY i.card_id, i.position`, ids)
 	if err != nil {
@@ -134,7 +136,7 @@ func (a *App) loadCards(ctx context.Context, where string, args []any, showPendi
 	for irows.Next() {
 		var cid int
 		var it itemDTO
-		if err := irows.Scan(&cid, &it.Position, &it.Label, &it.Happened); err != nil {
+		if err := irows.Scan(&cid, &it.Position, &it.Label, &it.Description, &it.Icon, &it.Happened); err != nil {
 			return nil, err
 		}
 		i := idx[cid]
@@ -174,6 +176,37 @@ func (a *App) requestsOpen(ctx context.Context) (bool, string) {
 		return false, "O bingo já começou, então não dá mais para solicitar cartelas."
 	}
 	return true, ""
+}
+
+// GET /api/bingo/events — público: todos os eventos do bingo, a descrição (se tiver) e se já aconteceram.
+func (a *App) handlePublicEvents(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `
+		SELECT id, label, description, icon, happened, happened_at
+		FROM bingo_events ORDER BY id`)
+	if err != nil {
+		log.Printf("bingo: eventos públicos: %v", err)
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	defer rows.Close()
+	type row struct {
+		ID          int        `json:"id"`
+		Label       string     `json:"label"`
+		Description string     `json:"description"`
+		Icon        string     `json:"icon"`
+		Happened    bool       `json:"happened"`
+		HappenedAt  *time.Time `json:"happenedAt"`
+	}
+	out := []row{}
+	for rows.Next() {
+		var x row
+		if err := rows.Scan(&x.ID, &x.Label, &x.Description, &x.Icon, &x.Happened, &x.HappenedAt); err != nil {
+			writeErr(w, 500, "erro interno")
+			return
+		}
+		out = append(out, x)
+	}
+	writeJSON(w, 200, out)
 }
 
 // ---------- usuário ----------

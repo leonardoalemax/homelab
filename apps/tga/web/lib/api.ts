@@ -66,7 +66,7 @@ export function errMsg(e: unknown) {
 }
 
 // ---------- bingo ----------
-export type BingoItem = { position: number; label: string; happened: boolean };
+export type BingoItem = { position: number; label: string; description?: string; icon?: string; happened: boolean };
 export type BingoCard = {
   id: number;
   code: string; // uuid público

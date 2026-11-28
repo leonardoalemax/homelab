@@ -120,32 +120,103 @@ a.lnk { color: var(--gold); text-decoration: underline; text-underline-offset: 2
 .badge.gold { color: var(--gold); border-color: rgba(232, 184, 74, .5); background: var(--gold-soft); font-weight: 600; margin-left: .4rem; vertical-align: middle; }
 
 /* ---- bingo ---- */
-.bingo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.bingo-grid .cell { position: relative; min-height: 6.5rem; display: flex; align-items: center; justify-content: center; text-align: center;
-  padding: .45rem; font-size: 1.02rem; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; background: var(--panel-2);
+.bingo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; container-type: inline-size; }
+/* casas sempre quadradas (largura = altura); a fonte acompanha a largura da grade para o texto caber */
+.bingo-grid .cell { position: relative; aspect-ratio: 1 / 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: .2em; align-items: center; justify-content: center; text-align: center;
+  padding: .3rem; font-size: clamp(.62rem, 3.2cqw, 1.05rem); line-height: 1.18; overflow-wrap: anywhere; hyphens: auto; background: var(--panel-2);
   border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
-.bingo-grid .cell.on, .bingo-grid .cell.line { padding-top: 1.05rem; }
+.bingo-grid .cell.on, .bingo-grid .cell.line { padding-top: .8rem; }
 .bingo-grid .cell.on { background: var(--gold-soft); border-color: var(--gold); color: var(--text); }
 .bingo-grid .cell.line { background: var(--gold); border-color: var(--gold); color: #1a1405; font-weight: 700; }
-.bingo-grid .cell .tick { position: absolute; top: 3px; right: 6px; font-size: .85rem; color: var(--gold); }
+.bingo-grid .cell .tick { position: absolute; top: 2px; right: 5px; font-size: clamp(.6rem, 2.6cqw, .85rem); line-height: 1; color: var(--gold); }
 .bingo-grid .cell.line .tick { color: #1a1405; }
 .bingo-grid .cell.free { background: var(--gold-soft); border-color: var(--gold); color: var(--text); }
 .bingo-grid .cell.free.line { background: var(--gold); border-color: var(--gold); color: #1a1405; }
 .free-logo { display: flex; flex-direction: column; align-items: center; line-height: 1.05; letter-spacing: .08em; }
-.free-logo .brand-mark { font-size: 1.4rem; }
-.free-logo b { font-size: 1.15rem; font-weight: 800; }
-.free-logo small { font-size: .85rem; font-weight: 700; opacity: .85; }
+.free-logo .brand-mark { font-size: clamp(.8rem, 5cqw, 1.4rem); }
+.free-logo b { font-size: clamp(.7rem, 4.2cqw, 1.15rem); font-weight: 800; }
+.free-logo small { font-size: clamp(.58rem, 3cqw, .85rem); font-weight: 700; opacity: .85; }
 .cell.line .free-logo .brand-mark, .cell.free.line .brand-mark { color: #1a1405; }
 .uuid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8em; font-weight: 600; word-break: break-all; }
 .bingo-grid.locked .cell.free { filter: none; color: var(--text); }
-.bingo-grid.locked .cell { color: var(--line); font-size: 1.1rem; filter: blur(1.5px); min-height: 4.5rem; }
+.bingo-grid.locked .cell { color: var(--line); font-size: 1.1rem; filter: blur(1.5px); }
 .card.has-bingo { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-soft), 0 0 24px var(--gold-soft); }
 .pending-card { opacity: .92; }
 .payinfo { white-space: pre-wrap; background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: .7rem .9rem; margin: 0; }
-@media (max-width: 560px) { .cat-head h2 .uuid { font-size: .62em; } .free-logo .brand-mark { font-size: .8rem; } .free-logo b { font-size: .8rem; } .free-logo small { font-size: .62rem; } .bingo-grid { gap: 4px; } .bingo-grid .cell { font-size: .74rem; min-height: 5rem; padding: .15rem; border-radius: 8px; hyphens: auto; } .bingo-grid .cell .tick { top: 1px; right: 3px; font-size: .7rem; } }
+@media (max-width: 560px) { .cat-head h2 .uuid { font-size: .62em; } .bingo-grid { gap: 3px; } .bingo-grid .cell { padding: .12rem; border-radius: 7px; } .bingo-grid .cell.on, .bingo-grid .cell.line { padding-top: .12rem; } .bingo-grid .cell .tick { display: none; } }
 
 label.check { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--text); }
 label.check input { width: auto; }
 .event-row .pickbtn { flex: none; }
 
 .small-note { font-size: .78rem; font-weight: 400; margin-top: .1rem; }
+
+.bingo-grid .cell[tabindex] { cursor: pointer; }
+.bingo-grid .cell.picked { outline: 2px solid var(--gold); outline-offset: -2px; }
+.cell-caption { margin: .6rem 0 0; font-size: .95rem; text-align: center; }
+
+.bingo-wrap { position: relative; }
+.bingo-grid .cell .info { position: absolute; top: 2px; left: 3px; width: .95rem; height: .95rem; border-radius: 50%; border: 1px solid currentColor;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .6rem; font-style: italic; font-weight: 700; line-height: 1; opacity: .75; }
+.cell-tip { position: absolute; z-index: 20; background: var(--panel); color: var(--text); border: 1px solid var(--gold); border-radius: 10px; padding: .6rem .75rem;
+  box-shadow: 0 8px 28px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; line-height: 1.35; pointer-events: none; text-align: left; }
+.cell-tip b { color: var(--gold); font-size: .85rem; }
+.cell-tip span { white-space: pre-wrap; }
+@media (max-width: 560px) { .bingo-grid .cell .info { width: .32rem; height: .32rem; top: 1px; left: 1px; font-size: 0; border: 0; background: currentColor; opacity: .6; } }
+
+ul.rule-events { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.rule-events li { position: relative; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); outline: none; }
+.rule-events li.has-rule { cursor: help; }
+.rule-events li.happened { border-color: rgba(76, 195, 138, .45); }
+.rule-events .cat-head { margin-bottom: 0; align-items: center; }
+.rule-events .rule-i { display: inline-flex; align-items: center; justify-content: center; width: .95rem; height: .95rem; margin-left: .25rem; border-radius: 50%;
+  border: 1px solid var(--muted); color: var(--muted); font-size: .6rem; font-style: italic; font-weight: 700; vertical-align: middle; }
+/* tooltip da regra: abre no hover do mouse (e no foco/toque) */
+.rule-tip { display: none; position: absolute; z-index: 20; left: .5rem; bottom: calc(100% + 6px); width: min(360px, calc(100% - 1rem));
+  background: var(--panel); color: var(--text); border: 1px solid var(--gold); border-radius: 10px; padding: .6rem .75rem;
+  box-shadow: 0 8px 28px rgba(0,0,0,.55); flex-direction: column; gap: .25rem; font-size: .9rem; line-height: 1.35; pointer-events: none; }
+.rule-tip b { color: var(--gold); font-size: .85rem; }
+.rule-tip span { white-space: pre-wrap; }
+.rule-events li:hover .rule-tip, .rule-events li:focus .rule-tip, .rule-events li:focus-within .rule-tip { display: flex; }
+.rule-events li.has-rule:hover, .rule-events li.has-rule:focus { border-color: var(--gold); }
+
+/* ícones do Font Awesome */
+.bingo-grid .cell .cell-icon { flex: none; font-size: clamp(.7rem, 4.4cqw, 1.7rem); line-height: 1; }
+.rule-icon, .ev-icon { margin-right: .45rem; color: var(--gold); }
+.icon-picker { display: grid; gap: .4rem; }
+.icon-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: .6rem; display: grid; gap: .5rem; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: .3rem; max-height: 14rem; overflow: auto; }
+.icon-grid button { padding: .5rem 0; font-size: 1.1rem; background: transparent; color: var(--text); border-color: var(--line); }
+.icon-grid button:hover, .icon-grid button.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+
+/* ===== folha de impressão da cartela (Exportar PDF) ===== */
+.print-sheet { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; }
+}
+/* mesma regra para pré-visualizar a folha na tela (classe só usada em testes) */
+body.print-preview > *:not(.print-sheet) { display: none !important; }
+body.print-preview .print-sheet { display: block; background: #fff; }
+.print-sheet { color: #000; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.25; }
+.print-sheet .ps-head { display: flex; align-items: center; gap: 6mm; border-bottom: .6mm solid #000; padding-bottom: 4mm; margin-bottom: 5mm; }
+.print-sheet .ps-brand { font-size: 22pt; font-weight: 800; letter-spacing: .06em; white-space: nowrap; }
+.print-sheet .ps-title { font-size: 15pt; font-weight: 700; }
+.print-sheet .ps-sub { font-size: 9.5pt; margin-top: 1mm; }
+.print-sheet .uuid { font-family: ui-monospace, Menlo, monospace; font-weight: 600; font-size: 9pt; }
+.print-sheet .ps-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; }
+.print-sheet .ps-cell { position: relative; aspect-ratio: 1 / 1; border: .35mm solid #000; border-radius: 2mm; padding: 5mm 1.5mm 1.5mm;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; text-align: center;
+  font-size: 9.5pt; overflow-wrap: anywhere; hyphens: auto; break-inside: avoid; overflow: hidden; }
+.print-sheet .ps-box { position: absolute; top: 1.6mm; right: 1.6mm; width: 3.2mm; height: 3.2mm; border: .3mm solid #000; border-radius: .6mm; }
+.print-sheet .ps-icon { font-size: 15pt; line-height: 1; }
+.print-sheet .ps-free { background: #eee; font-weight: 800; padding: 1.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.print-sheet .ps-free .free-logo { color: #000; }
+.print-sheet .ps-free .brand-mark { color: #000; }
+.print-sheet .ps-how { font-size: 9pt; margin: 5mm 0 2mm; }
+.print-sheet .ps-notes { font-size: 8.5pt; margin: 0; padding-left: 5mm; display: grid; gap: .8mm; }
+.print-sheet .ps-free .free-logo .brand-mark { font-size: 22pt; }
+.print-sheet .ps-free .free-logo b { font-size: 15pt; }
+.print-sheet .ps-free .free-logo small { font-size: 11pt; }

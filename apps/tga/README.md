@@ -51,7 +51,7 @@ como publicados.
 
 ## Bingo
 
-- **Eventos:** o admin cadastra coisas que podem acontecer na premiação (um por linha; mínimo de 24, de preferência bem
+- **Eventos:** o admin cadastra coisas que podem acontecer na premiação (um por linha, com descrição opcional depois de ` | `, que vira tooltip na casa da cartela, e **ícone** opcional do Font Awesome escolhido em *editar*, que aparece na casa;  mínimo de 24, de preferência bem
   mais). Marca cada uma como "aconteceu" durante a transmissão.
 - **Cartelas:** 24 eventos sorteados em uma grade 5×5; a casa do meio é o coringa **TGA 2026**, sempre marcada. Cada cartela tem um **uuid** (mostrado como `Cartela #<uuid>`, buscável no admin). O admin pode gerar cartelas para alguém (já pagas ou não) e o
   usuário pode **solicitar** a dele em `/bingo/cartelas`.
@@ -113,8 +113,21 @@ TGA_BFF_URL=http://localhost:8080 npm run dev
 
 ## API (resumo)
 
-Público: `GET /api/auth/invite?code=`, `POST /api/auth/redeem`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (pontuação de cada jogador no bolão e no bingo).
+Público: `GET /api/auth/invite?code=`, `POST /api/auth/redeem`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão + cartelas com bingo), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
 Logado: `GET /api/me`, `PUT /api/me/username`, `GET /api/bolao`, `PUT /api/bolao/picks/{categoriaId}`.
 Bingo (logado): `GET/POST /api/bingo/cards`, `DELETE /api/bingo/cards/{id}` (o próprio usuário cancela só cartela pendente; ativa exige o admin). Admin: `/api/admin/bingo/{events,cards,alerts,settings,notify-test}`.
 Admin: `/api/admin/users` (criar, renomear, novo código, excluir), `/api/admin/invite-template`, `/api/admin/bolao/lock`,
 `/api/admin/categories` (inclui `{id}/winner` e `{id}/weight`), `/api/admin/nominees`.
+
+## Exportar cartela em PDF
+
+Cartelas **ativas** têm o botão **Exportar PDF** (na página do usuário e, para o admin, na linha aberta em *ver*). Ele monta uma folha
+A4 própria (`web/components/PrintCard.tsx`, estilos `.print-sheet` no `globals.css`) e abre o diálogo de impressão do navegador:
+imprima ou escolha *Salvar como PDF*. A folha sai sem marcações, com uma caixinha em cada casa para marcar a lápis, o coringa no meio
+e as descrições dos eventos como notas de rodapé numeradas. O nome sugerido do arquivo é `Cartela <uuid>`.
+
+## Ícones (Font Awesome)
+
+O pacote `@fortawesome/fontawesome-free` é servido pelo próprio app (sem CDN). O seletor do admin lê `web/lib/fa-icons.json`, gerado por
+`python3 web/scripts/gen-fa-icons.py` (rode de novo ao atualizar a versão do pacote). O ícone é guardado como `estilo:nome`
+(ex.: `solid:trophy`, `brands:playstation`) em `bingo_events.icon`.

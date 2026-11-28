@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS bingo_events (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Descrição opcional do evento: aparece como tooltip na casa da cartela.
+ALTER TABLE bingo_events ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+-- Ícone opcional (Font Awesome), no formato "estilo:nome", ex.: solid:trophy, brands:playstation. Aparece na casa da cartela.
+ALTER TABLE bingo_events ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT '';
+
 -- A cartela existe desde o pedido, mas só vale (e só mostra o conteúdo) depois de paga (paid_at).
 CREATE TABLE IF NOT EXISTS bingo_cards (
     id         SERIAL PRIMARY KEY,

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,17 +14,19 @@ import (
 // ---------- eventos (o "pool" de coisas que podem acontecer) ----------
 
 type eventDTO struct {
-	ID         int        `json:"id"`
-	Label      string     `json:"label"`
-	Happened   bool       `json:"happened"`
-	HappenedAt *time.Time `json:"happenedAt"`
-	Cards      int        `json:"cards"` // em quantas cartelas ele aparece
+	ID          int        `json:"id"`
+	Label       string     `json:"label"`
+	Description string     `json:"description"`
+	Icon        string     `json:"icon"`
+	Happened    bool       `json:"happened"`
+	HappenedAt  *time.Time `json:"happenedAt"`
+	Cards       int        `json:"cards"` // em quantas cartelas ele aparece
 }
 
 // GET /api/admin/bingo/events
 func (a *App) handleListEvents(w http.ResponseWriter, r *http.Request, _ User) {
 	rows, err := a.db.Query(r.Context(), `
-		SELECT e.id, e.label, e.happened, e.happened_at,
+		SELECT e.id, e.label, e.description, e.icon, e.happened, e.happened_at,
 		       (SELECT count(*) FROM bingo_card_items i WHERE i.event_id = e.id)
 		FROM bingo_events e ORDER BY e.id`)
 	if err != nil {
@@ -34,7 +37,7 @@ func (a *App) handleListEvents(w http.ResponseWriter, r *http.Request, _ User) {
 	out := []eventDTO{}
 	for rows.Next() {
 		var e eventDTO
-		if err := rows.Scan(&e.ID, &e.Label, &e.Happened, &e.HappenedAt, &e.Cards); err != nil {
+		if err := rows.Scan(&e.ID, &e.Label, &e.Description, &e.Icon, &e.Happened, &e.HappenedAt, &e.Cards); err != nil {
 			writeErr(w, 500, "erro interno")
 			return
 		}
@@ -45,15 +48,25 @@ func (a *App) handleListEvents(w http.ResponseWriter, r *http.Request, _ User) {
 
 // POST /api/admin/bingo/events {labels: [...]} — cadastra vários de uma vez (um por linha).
 func (a *App) handleAddEvents(w http.ResponseWriter, r *http.Request, _ User) {
+	type newEvent struct {
+		Label       string `json:"label"`
+		Description string `json:"description"`
+		Icon        string `json:"icon"`
+	}
 	var in struct {
-		Labels []string `json:"labels"`
+		Labels []string   `json:"labels"`
+		Events []newEvent `json:"events"` // com descrição opcional
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	added := 0
+	all := in.Events
 	for _, l := range in.Labels {
-		l = strings.Join(strings.Fields(l), " ")
+		all = append(all, newEvent{Label: l})
+	}
+	added := 0
+	for _, ev := range all {
+		l := strings.Join(strings.Fields(ev.Label), " ")
 		if l == "" {
 			continue
 		}
@@ -61,7 +74,17 @@ func (a *App) handleAddEvents(w http.ResponseWriter, r *http.Request, _ User) {
 			writeErr(w, 400, "cada evento pode ter no máximo 120 caracteres: "+l)
 			return
 		}
-		if _, err := a.db.Exec(r.Context(), `INSERT INTO bingo_events (label) VALUES ($1)`, l); err != nil {
+		d, ok := cleanDescription(ev.Description)
+		if !ok {
+			writeErr(w, 400, "a descrição pode ter no máximo 500 caracteres: "+l)
+			return
+		}
+		ic, ok := cleanIcon(ev.Icon)
+		if !ok {
+			writeErr(w, 400, "ícone inválido: "+l)
+			return
+		}
+		if _, err := a.db.Exec(r.Context(), `INSERT INTO bingo_events (label, description, icon) VALUES ($1, $2, $3)`, l, d, ic); err != nil {
 			writeErr(w, 500, "erro interno")
 			return
 		}
@@ -74,7 +97,7 @@ func (a *App) handleAddEvents(w http.ResponseWriter, r *http.Request, _ User) {
 	writeJSON(w, 201, map[string]int{"added": added})
 }
 
-// PUT /api/admin/bingo/events/{id} {happened?: bool, label?: string}
+// PUT /api/admin/bingo/events/{id} {happened?: bool, label?: string, description?: string, icon?: string}
 // Marcar "aconteceu" marca automaticamente nas cartelas ativas e dispara o aviso de bingo.
 func (a *App) handleUpdateEvent(w http.ResponseWriter, r *http.Request, _ User) {
 	id, err := pathID(r, "id")
@@ -83,8 +106,10 @@ func (a *App) handleUpdateEvent(w http.ResponseWriter, r *http.Request, _ User) 
 		return
 	}
 	var in struct {
-		Happened *bool   `json:"happened"`
-		Label    *string `json:"label"`
+		Happened    *bool   `json:"happened"`
+		Label       *string `json:"label"`
+		Description *string `json:"description"`
+		Icon        *string `json:"icon"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -97,6 +122,28 @@ func (a *App) handleUpdateEvent(w http.ResponseWriter, r *http.Request, _ User) 
 			return
 		}
 		if tag, err := a.db.Exec(ctx, `UPDATE bingo_events SET label = $1 WHERE id = $2`, l, id); err != nil || tag.RowsAffected() == 0 {
+			writeErr(w, 404, "evento não encontrado")
+			return
+		}
+	}
+	if in.Description != nil {
+		d, ok := cleanDescription(*in.Description)
+		if !ok {
+			writeErr(w, 400, "a descrição pode ter no máximo 500 caracteres")
+			return
+		}
+		if tag, err := a.db.Exec(ctx, `UPDATE bingo_events SET description = $1 WHERE id = $2`, d, id); err != nil || tag.RowsAffected() == 0 {
+			writeErr(w, 404, "evento não encontrado")
+			return
+		}
+	}
+	if in.Icon != nil {
+		ic, ok := cleanIcon(*in.Icon)
+		if !ok {
+			writeErr(w, 400, "ícone inválido")
+			return
+		}
+		if tag, err := a.db.Exec(ctx, `UPDATE bingo_events SET icon = $1 WHERE id = $2`, ic, id); err != nil || tag.RowsAffected() == 0 {
 			writeErr(w, 404, "evento não encontrado")
 			return
 		}
@@ -122,6 +169,20 @@ func (a *App) handleUpdateEvent(w http.ResponseWriter, r *http.Request, _ User) 
 		a.checkEvent(ctx, id, label)
 	}
 	writeJSON(w, 200, map[string]any{"id": id, "label": label, "happened": happened})
+}
+
+// cleanDescription aparece como tooltip na cartela: tira espaços das pontas, mantém quebras de linha, máx. 500 caracteres.
+func cleanDescription(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	return s, len([]rune(s)) <= 500
+}
+
+var iconRe = regexp.MustCompile(`^(solid|regular|brands):[a-z0-9][a-z0-9-]{0,40}$`)
+
+// cleanIcon valida o ícone do Font Awesome ("estilo:nome"); vazio = sem ícone.
+func cleanIcon(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	return s, s == "" || iconRe.MatchString(s)
 }
 
 // DELETE /api/admin/bingo/events/{id} — só se nenhuma cartela usa o evento.

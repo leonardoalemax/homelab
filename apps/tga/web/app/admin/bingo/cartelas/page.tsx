@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import BingoGrid from "@/components/BingoGrid";
+import PrintCardButton from "@/components/PrintCard";
 import { api, errMsg, type BingoCard } from "@/lib/api";
 import { bingoLines, lineLabel } from "@/lib/bingo";
 
@@ -167,6 +168,9 @@ export default function CartelasAdmin() {
                   {open.has(c.id) && (
                     <tr className="invite-row">
                       <td colSpan={5} style={{ maxWidth: 760 }}>
+                        <div style={{ margin: "0 0 .5rem" }}>
+                          <PrintCardButton card={c} />
+                        </div>
                         <BingoGrid items={c.items} lines={c.lines} />
                       </td>
                     </tr>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import BingoGrid, { FreeCell } from "@/components/BingoGrid";
+import PrintCardButton from "@/components/PrintCard";
 import { FREE_POS } from "@/lib/bingo";
 import { api, ApiError, errMsg, type BingoCard, type MyBingo } from "@/lib/api";
 import { bingoLines, lineLabel } from "@/lib/bingo";
@@ -172,7 +173,10 @@ function CardView({ card, onCancel }: { card: BingoCard; onCancel: (id: number, 
     <section className={`card ${bingos.length > 0 ? "has-bingo" : ""}`}>
       <div className="cat-head">
         <h2>Cartela <span className="uuid">#{card.code}</span></h2>
-        <span className="badge done">ativa</span>
+        <span style={{ display: "flex", gap: ".5rem", alignItems: "center" }}>
+          <PrintCardButton card={card} />
+          <span className="badge done">ativa</span>
+        </span>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>
         {card.marked} de 24 marcados (+ coringa)
