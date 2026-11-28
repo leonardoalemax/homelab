@@ -11,15 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 )
 
-const (
-	sessionCookie = "tga_session"
-	codeAlphabet  = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // sem 0/O/1/I
-)
+const sessionCookie = "tga_session"
 
 var usernameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{3,24}$`)
 
@@ -53,33 +49,6 @@ func randomToken() (string, error) {
 func tokenHash(t string) string {
 	h := sha256.Sum256([]byte(t))
 	return hex.EncodeToString(h[:])
-}
-
-func generateCode() (string, error) {
-	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	out := make([]byte, 8)
-	for i, v := range b {
-		out[i] = codeAlphabet[int(v)%len(codeAlphabet)]
-	}
-	return string(out[:4]) + "-" + string(out[4:]), nil
-}
-
-// normalizeCode aceita o código com ou sem hífen/espaços, em qualquer caixa.
-func normalizeCode(c string) string {
-	var sb strings.Builder
-	for _, r := range strings.ToUpper(c) {
-		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			sb.WriteRune(r)
-		}
-	}
-	s := sb.String()
-	if len(s) == 8 {
-		return s[:4] + "-" + s[4:]
-	}
-	return s
 }
 
 func (a *App) startSession(w http.ResponseWriter, r *http.Request, userID int) error {
@@ -120,33 +89,15 @@ func (a *App) currentUser(r *http.Request) (User, error) {
 }
 
 type credentials struct {
-	Code     string `json:"code"`
 	Username string `json:"username"`
 	Password string `json:"password"`
+	Confirm  string `json:"confirm"`
 }
 
-// GET /api/auth/invite?code=XXXX-XXXX — devolve o nome cadastrado para o convite,
-// para a tela de entrada cumprimentar a pessoa. Só responde para código ainda válido.
-func (a *App) handleInvite(w http.ResponseWriter, r *http.Request) {
-	if !a.limiter.allow("invite:" + clientIP(r)) {
-		writeErr(w, 429, "muitas tentativas, tente novamente em alguns minutos")
-		return
-	}
-	var name string
-	err := a.db.QueryRow(r.Context(), `
-		SELECT COALESCE(u.name, '') FROM invite_codes c JOIN users u ON u.id = c.user_id
-		WHERE c.code = $1 AND c.redeemed_at IS NULL`, normalizeCode(r.URL.Query().Get("code"))).Scan(&name)
-	if err != nil {
-		writeErr(w, 404, "código inválido ou já utilizado")
-		return
-	}
-	writeJSON(w, 200, map[string]string{"name": name})
-}
-
-// POST /api/auth/redeem — o convite (criado pelo admin para uma pessoa) vira conta:
-// a pessoa escolhe username e senha.
-func (a *App) handleRedeem(w http.ResponseWriter, r *http.Request) {
-	if !a.limiter.allow("redeem:" + clientIP(r)) {
+// POST /api/auth/register — cadastro aberto: qualquer pessoa cria a própria conta
+// com username e senha (a senha precisa ser repetida igual em "confirm").
+func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if !a.limiter.allow("register:" + clientIP(r)) {
 		writeErr(w, 429, "muitas tentativas, tente novamente em alguns minutos")
 		return
 	}
@@ -163,47 +114,24 @@ func (a *App) handleRedeem(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, msg)
 		return
 	}
-	code := normalizeCode(in.Code)
+	if in.Password != in.Confirm {
+		writeErr(w, 400, "as senhas não conferem")
+		return
+	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
 		writeErr(w, 500, "erro interno")
 		return
 	}
 
-	ctx := r.Context()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		writeErr(w, 500, "erro interno")
-		return
-	}
-	defer tx.Rollback(ctx)
-
 	var userID int
-	err = tx.QueryRow(ctx, `
-		SELECT user_id FROM invite_codes
-		WHERE code = $1 AND redeemed_at IS NULL AND user_id IS NOT NULL FOR UPDATE`, code).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeErr(w, 400, "código inválido ou já utilizado")
-		return
-	} else if err != nil {
-		writeErr(w, 500, "erro interno")
-		return
-	}
-
-	_, err = tx.Exec(ctx, `UPDATE users SET username = $1, password_hash = $2 WHERE id = $3 AND username IS NULL`, in.Username, hash, userID)
+	err = a.db.QueryRow(r.Context(),
+		`INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id`, in.Username, hash).Scan(&userID)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		writeErr(w, 409, "esse username já está em uso")
 		return
 	} else if err != nil {
-		writeErr(w, 500, "erro interno")
-		return
-	}
-	if _, err := tx.Exec(ctx, `UPDATE invite_codes SET redeemed_at = now() WHERE code = $1`, code); err != nil {
-		writeErr(w, 500, "erro interno")
-		return
-	}
-	if err := tx.Commit(ctx); err != nil {
 		writeErr(w, 500, "erro interno")
 		return
 	}

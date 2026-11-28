@@ -42,6 +42,16 @@ func (a *App) isLocked(r *http.Request) bool {
 	return any
 }
 
+// bolaoActive: o bolão da pessoa foi ativado pelo admin (pagamento confirmado). Admin não precisa.
+func (a *App) bolaoActive(ctx context.Context, u User) bool {
+	if u.Role == "admin" {
+		return true
+	}
+	var ok bool
+	_ = a.db.QueryRow(ctx, `SELECT bolao_paid_at IS NOT NULL FROM users WHERE id = $1`, u.ID).Scan(&ok)
+	return ok
+}
+
 // GET /api/bolao — categorias, indicados e os palpites do usuário logado.
 func (a *App) handleBolao(w http.ResponseWriter, r *http.Request, u User) {
 	ctx := r.Context()
@@ -87,7 +97,7 @@ func (a *App) handleBolao(w http.ResponseWriter, r *http.Request, u User) {
 			cats[i].Nominees = append(cats[i].Nominees, n)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"locked": a.isLocked(r), "categories": cats})
+	writeJSON(w, 200, map[string]any{"locked": a.isLocked(r), "active": a.bolaoActive(ctx, u), "categories": cats})
 }
 
 // PUT /api/bolao/picks/{id} — salva "do coração" e "vai ganhar" de uma categoria.
@@ -95,6 +105,10 @@ func (a *App) handlePutPick(w http.ResponseWriter, r *http.Request, u User) {
 	catID, err := pathID(r, "id")
 	if err != nil {
 		writeErr(w, 400, err.Error())
+		return
+	}
+	if !a.bolaoActive(r.Context(), u) {
+		writeErr(w, 403, "seu bolão ainda não foi ativado: aguarde o organizador confirmar o pagamento")
 		return
 	}
 	if a.isLocked(r) {
@@ -157,7 +171,7 @@ func (a *App) rankingEntries(ctx context.Context) ([]rankEntry, error) {
 		FROM users u
 		LEFT JOIN picks p ON p.user_id = u.id
 		LEFT JOIN categories c ON c.id = p.category_id AND c.winner_nominee_id IS NOT NULL
-		WHERE u.role = 'user' AND u.username IS NOT NULL
+		WHERE u.role = 'user' AND u.username IS NOT NULL AND u.bolao_paid_at IS NOT NULL
 		GROUP BY u.id, u.username
 		ORDER BY points DESC, predict_hits DESC, lower(u.username)`, heartPoints, predictPoints)
 	if err != nil {

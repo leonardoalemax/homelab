@@ -13,7 +13,7 @@ export default function Home() {
         </p>
         <div className="row" style={{ justifyContent: "center" }}>
           <Link href="/entrar" className="btn">
-            Entrar com meu código
+            Criar conta / entrar
           </Link>
           <Link href="/resultados" className="btn ghost">
             Ver resultados
@@ -24,7 +24,10 @@ export default function Home() {
       <section className="card">
         <h2>Como funciona</h2>
         <ol className="muted" style={{ margin: 0, paddingLeft: "1.2rem" }}>
-          <li>Você recebe um código de convite e cria seu username e senha.</li>
+          <li>
+            Você cria sua conta com um username e uma senha. Este é o <b>Evento de TGA de transmissão do Horis</b>: o uso do
+            bolão e do bingo é liberado mediante pagamento ao <b>HorisOs</b>.
+          </li>
           <li>
             Em cada categoria, marque ❤️ no indicado do coração e 🏆 no que vai ganhar (podem ser o
             mesmo).

@@ -15,22 +15,21 @@ Duas áreas: **Bolão** (`/bolao`) e **Bingo** (`/bingo`).
 
 ## Como funciona
 
-- **Convite por pessoa.** No admin você cadastra a pessoa pelo **nome**; o convite (`XXXX-XXXX`) nasce junto e a
-  mensagem para chamá-la já vai para a área de transferência, com o link `…/entrar?codigo=XXXX-XXXX`. Ao abrir o link,
-  a pessoa é cumprimentada pelo nome, escolhe o **username** e a **senha** e entra. O username pode ser trocado depois
-  em `/perfil`. Depois disso o login é por username + senha.
+- **Cadastro aberto.** Qualquer pessoa cria a própria conta em `/entrar`, informando **username**, **senha** e a
+  **confirmação da senha** (sem código de convite). O username pode ser trocado depois em `/perfil`. Depois disso o login
+  é por username + senha.
 - **Senha:** trafega por TLS (Cloudflare → nginx) e é gravada apenas como hash **bcrypt** (custo 12).
-  Sessão em cookie `HttpOnly` + `SameSite=Lax`; rate limit de 10 tentativas / 10 min por IP no login/redeem.
+  Sessão em cookie `HttpOnly` + `SameSite=Lax`; rate limit de 10 tentativas / 10 min por IP no login/cadastro.
+- **Bolão mediante pagamento.** A conta nova nasce **sem o bolão ativo**: a pessoa vê as categorias, mas não salva palpites, não
+  aparece no ranking e não conta no voto do coração. O admin confirma o pagamento em **Admin → Usuários** ("ativar bolão";
+  "desativar bolão" desfaz) e só então ela é ativada. Quem já existia quando o recurso entrou foi ativado automaticamente.
 - **Palpites:** por categoria, 1 indicado **do coração** (1 ponto) e 1 que **vai ganhar** (2 pontos). Podem ser o mesmo.
 - **Peso por categoria:** os pontos da categoria são multiplicados pelo peso (1 a 5). O **Game of the Year vale ×2**
   (configurável em Admin → Bolão → Categorias). Pontuação máxima = soma dos pesos × 3.
 - **Trava automática:** os palpites travam **assim que o primeiro vencedor é definido** no admin (e também se você clicar em
   "Encerrar votações"). Limpar o vencedor depois não reabre sozinho; "Reabrir votações" só funciona sem nenhum vencedor definido.
 - **Ranking** público em `/bolao/ranking`. Desempate: mais acertos de "vai ganhar".
-- **Admin** em `/admin`: **Usuários** (convidar pessoas, editar o modelo da mensagem de convite, copiar a mensagem,
-  gerar novo código, renomear, excluir) e a subárea **Bolão** (Vencedores e Categorias).
-- **Mensagem de convite:** um modelo único, editável, com as tags `<name>` (nome), `<code>` (código) e `<link>`
-  (link de entrada já com o código). Cada pessoa pendente tem um colapse com a mensagem pronta e o botão de copiar.
+- **Admin** em `/admin`: **Usuários** (listar, confirmar pagamento do bolão, renomear, excluir) e a subárea **Bolão** (Vencedores e Categorias).
 
 ## Rotas do front
 
@@ -39,7 +38,7 @@ Duas áreas: **Bolão** (`/bolao`) e **Bingo** (`/bingo`).
 | `/resultados` | Página pública em duas abas. **Bolão:** classificação dos jogadores. **❤️ Coração:** quem está na frente no voto do coração em cada categoria (só contagens). **Bingo:** lista as cartelas que fecharam bingo (na ordem em que aconteceram, sem pontuação nem desempate) com o botão **ver cartela**; cartelas sem bingo nunca são expostas |
 | `/bolao` → `/bolao/palpites` | Área do bolão: **Meus palpites**, **Ranking** (`/bolao/ranking`, público) e **Regras** (`/bolao/regras`, público) |
 | `/bingo` → `/bingo/cartelas` | Área do bingo: **Minhas cartelas** (pedir cartela, ver marcações ao vivo) e **Regras** (`/bingo/regras`, público) |
-| `/entrar` | Entrada com convite (`?codigo=`) ou login |
+| `/entrar` | Criar conta (username + senha + confirmação) ou login |
 | `/perfil` | Trocar o próprio username |
 | `/admin` | Admin → **Usuários** (vale para o site todo) |
 | `/admin/bingo` → `/admin/bingo/eventos` | Admin → **Bingo**: **Eventos** (cadastrar e marcar o que aconteceu), **Cartelas** (gerar, confirmar pagamento), **Bingos** (avisos) e **Configurações** |
@@ -113,10 +112,10 @@ TGA_BFF_URL=http://localhost:8080 npm run dev
 
 ## API (resumo)
 
-Público: `GET /api/auth/invite?code=`, `POST /api/auth/redeem`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
+Público: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
 Logado: `GET /api/me`, `PUT /api/me/username`, `GET /api/bolao`, `PUT /api/bolao/picks/{categoriaId}`.
 Bingo (logado): `GET/POST /api/bingo/cards`, `DELETE /api/bingo/cards/{id}` (o próprio usuário cancela só cartela pendente; ativa exige o admin). Admin: `/api/admin/bingo/{events,cards,alerts,settings,notify-test}`.
-Admin: `/api/admin/users` (criar, renomear, novo código, excluir), `/api/admin/invite-template`, `/api/admin/bolao/lock`,
+Admin: `/api/admin/users` (listar, renomear, excluir, `PUT …/{id}/bolao-paid`), `/api/admin/bolao/lock`,
 `/api/admin/categories` (inclui `{id}/winner` e `{id}/weight`), `/api/admin/nominees`.
 
 ## Exportar cartela em PDF

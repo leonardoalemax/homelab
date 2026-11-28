@@ -111,7 +111,7 @@ export default function Regras() {
       <section className="card">
         <h2>Bom saber</h2>
         <ul className="plain">
-          <li>A participação é por convite: cada pessoa entra com o código que recebeu do organizador.</li>
+          <li>Qualquer pessoa cria a própria conta com username e senha, mas o <b>bolão só é liberado mediante pagamento ao HorisOs</b>: pague e peça para ele ativar o seu acesso. Este é o <b>Evento de TGA de transmissão do Horis</b>. Até lá você vê os indicados, mas não salva palpites nem aparece no ranking.</li>
           <li>O vencedor de cada categoria é o resultado oficial do The Game Awards, registrado pelo organizador.</li>
           <li>Os indicados foram carregados da lista divulgada em 17/11/2026. Se algo estiver errado, avise o organizador.</li>
         </ul>

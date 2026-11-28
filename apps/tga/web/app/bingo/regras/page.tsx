@@ -47,7 +47,8 @@ export default function RegrasBingo() {
             A cartela é gerada na hora, mas fica <b>aguardando pagamento</b> e o conteúdo dela fica escondido. Enquanto estiver pendente, você pode <b>cancelá-la</b> na própria tela.
           </li>
           <li>
-            Combine o pagamento com o organizador. Quando ele confirmar, a cartela fica <b>ativa</b> e aparece para você.
+            Pague ao <b>HorisOs</b> e peça para ele liberar o uso. Quando ele confirmar o pagamento, a cartela fica <b>ativa</b> e aparece para você.
+            Este é o <b>Evento de TGA de transmissão do Horis</b>.
           </li>
         </ol>
         <p className="muted" style={{ marginBottom: 0 }}>

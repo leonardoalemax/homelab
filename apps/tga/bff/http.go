@@ -34,8 +34,7 @@ func (a *App) routes() http.Handler {
 	})
 
 	// público
-	m.HandleFunc("GET /api/auth/invite", a.handleInvite)
-	m.HandleFunc("POST /api/auth/redeem", a.handleRedeem)
+	m.HandleFunc("POST /api/auth/register", a.handleRegister)
 	m.HandleFunc("POST /api/auth/login", a.handleLogin)
 	m.HandleFunc("POST /api/auth/logout", a.handleLogout)
 	m.HandleFunc("GET /api/ranking", a.handleRanking)
@@ -53,11 +52,8 @@ func (a *App) routes() http.Handler {
 
 	// admin
 	m.HandleFunc("GET /api/admin/users", a.auth("admin", a.handleAdminUsers))
-	m.HandleFunc("GET /api/admin/invite-template", a.auth("admin", a.handleGetInviteTemplate))
-	m.HandleFunc("PUT /api/admin/invite-template", a.auth("admin", a.handleSetInviteTemplate))
-	m.HandleFunc("POST /api/admin/users", a.auth("admin", a.handleCreateUser))
 	m.HandleFunc("PUT /api/admin/users/{id}", a.auth("admin", a.handleRenameUser))
-	m.HandleFunc("POST /api/admin/users/{id}/code", a.auth("admin", a.handleNewUserCode))
+	m.HandleFunc("PUT /api/admin/users/{id}/bolao-paid", a.auth("admin", a.handleSetBolaoPaid))
 	m.HandleFunc("DELETE /api/admin/users/{id}", a.auth("admin", a.handleDeleteUser))
 	m.HandleFunc("PUT /api/admin/bolao/lock", a.auth("admin", a.handleSetLock))
 	m.HandleFunc("POST /api/admin/categories", a.auth("admin", a.handleAddCategory))

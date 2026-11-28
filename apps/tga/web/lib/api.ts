@@ -41,7 +41,7 @@ export type Category = {
   nominees: Nominee[];
   pick: Pick;
 };
-export type BolaoData = { locked: boolean; categories: Category[] };
+export type BolaoData = { locked: boolean; active: boolean; categories: Category[] };
 
 export type RankingEntry = {
   position: number;

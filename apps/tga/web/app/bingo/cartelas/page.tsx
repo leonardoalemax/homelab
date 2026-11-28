@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import BingoGrid, { FreeCell } from "@/components/BingoGrid";
 import PrintCardButton from "@/components/PrintCard";
 import { FREE_POS } from "@/lib/bingo";
+import { PaymentNotice } from "@/components/PaymentNotice";
+import { EVENT_NAME, PAYEE } from "@/lib/payment";
 import { api, ApiError, errMsg, type BingoCard, type MyBingo } from "@/lib/api";
 import { bingoLines, lineLabel } from "@/lib/bingo";
 
@@ -34,8 +36,9 @@ export default function Cartelas() {
   async function request() {
     const ok = confirm(
       "Solicitar uma nova cartela?\n\n" +
-        "⚠️ Ela será gerada agora, mas só será LIBERADA depois que o organizador confirmar o pagamento. " +
+        `⚠️ Ela será gerada agora, mas só será LIBERADA depois que você pagar ao ${PAYEE} e ele confirmar o pagamento. ` +
         "Até lá o conteúdo fica escondido e ela não concorre.\n\n" +
+        `🎮 ${EVENT_NAME}.\n\n` +
         "Tem certeza que quer solicitar?",
     );
     if (!ok) return;
@@ -93,6 +96,7 @@ export default function Cartelas() {
         </button>
       </div>
 
+      {(active.length === 0 || pending.length > 0) && <PaymentNotice what="bingo" paymentInfo={data.paymentInfo} />}
       {!data.canRequest && data.reason && <div className="msg warn">{data.reason}</div>}
       {error && <div className="msg err">{error}</div>}
 
@@ -100,14 +104,10 @@ export default function Cartelas() {
         <div className="card">
           <h2>Como ativar suas cartelas</h2>
           <p style={{ marginTop: 0 }}>
-            Sua cartela já foi gerada, mas só vale depois que o organizador <b>confirmar o pagamento</b>. O conteúdo
-            aparece aqui assim que ela for ativada.
+            Sua cartela já foi gerada, mas só vale depois que você <b>pagar ao {PAYEE}</b> e ele <b>confirmar o
+            pagamento</b>. O conteúdo aparece aqui assim que ela for ativada.
           </p>
-          {data.paymentInfo ? (
-            <p className="payinfo">{data.paymentInfo}</p>
-          ) : (
-            <p className="muted" style={{ marginBottom: 0 }}>Combine o pagamento diretamente com o organizador.</p>
-          )}
+          <p className="muted" style={{ marginBottom: 0 }}>Peça ao {PAYEE} para liberar a cartela.</p>
         </div>
       )}
 

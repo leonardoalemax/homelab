@@ -7,14 +7,6 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username));
 
-CREATE TABLE IF NOT EXISTS invite_codes (
-    code        TEXT PRIMARY KEY,
-    note        TEXT NOT NULL DEFAULT '',
-    user_id     INT REFERENCES users(id) ON DELETE SET NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    redeemed_at TIMESTAMPTZ
-);
-
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id    INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -54,10 +46,8 @@ CREATE TABLE IF NOT EXISTS picks (
     PRIMARY KEY (user_id, category_id)
 );
 
--- Gestão de usuários pelo admin: a pessoa é cadastrada pelo nome (rótulo) e o
--- username definitivo é escolhido por ela ao resgatar o convite.
+-- Nome (rótulo) opcional exibido no lugar do username; o admin pode editar.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT;
-CREATE INDEX IF NOT EXISTS invite_codes_user_idx ON invite_codes (user_id);
 
 -- Peso da categoria: multiplica a pontuação (Game of the Year vale o dobro).
 -- O UPDATE só roda na migração que cria a coluna, para não sobrescrever ajustes do admin.
@@ -119,3 +109,19 @@ CREATE TABLE IF NOT EXISTS bingo_alerts (
 
 -- Diagonais deixaram de contar como bingo: descarta avisos antigos desse tipo.
 DELETE FROM bingo_alerts WHERE kind LIKE 'diag-%';
+
+-- Cadastro aberto: o sistema de convites foi removido. Pessoas que foram convidadas mas
+-- nunca criaram conta (sem username/senha, logo sem palpites) não servem mais.
+DELETE FROM users WHERE username IS NULL AND password_hash IS NULL AND role = 'user';
+DROP TABLE IF EXISTS invite_codes;
+DELETE FROM settings WHERE key = 'invite_template';
+
+-- Bolão ativado mediante pagamento: o admin confirma e só então a pessoa palpita e entra
+-- no ranking. Quem já estava no bolão quando a coluna foi criada fica ativo.
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name = 'users' AND column_name = 'bolao_paid_at') THEN
+        ALTER TABLE users ADD COLUMN bolao_paid_at TIMESTAMPTZ;
+        UPDATE users SET bolao_paid_at = now() WHERE role = 'user' AND username IS NOT NULL;
+    END IF;
+END $$;

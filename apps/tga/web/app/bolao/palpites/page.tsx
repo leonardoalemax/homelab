@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { PaymentNotice } from "@/components/PaymentNotice";
 import { api, ApiError, type BolaoData, type Category, type Pick } from "@/lib/api";
 
 export default function Bolao() {
@@ -44,7 +45,7 @@ export default function Bolao() {
     return (
       <div className="card" style={{ textAlign: "center" }}>
         <h1>Bolão</h1>
-        <p className="muted">Entre com seu código para fazer seus palpites.</p>
+        <p className="muted">Entre na sua conta para fazer seus palpites.</p>
         <Link href="/entrar" className="btn">
           Entrar
         </Link>
@@ -71,11 +72,20 @@ export default function Bolao() {
         {filled} de {total} categorias completas
       </p>
 
+      {!data.active && (
+        <>
+          <div className="msg warn">
+            <b>Seu bolão ainda não foi ativado.</b> Assim que o HorisOs confirmar o pagamento, você libera os palpites e
+            passa a aparecer no ranking.
+          </div>
+          <PaymentNotice what="bolão" />
+        </>
+      )}
       {data.locked && <div className="msg warn">As votações estão encerradas (elas fecham assim que o primeiro resultado é registrado). Seus palpites não podem mais ser alterados.</div>}
       {error && <div className="msg err">{error}</div>}
 
       {data.categories.map((cat) => (
-        <CategoryCard key={cat.id} cat={cat} locked={data.locked} onChange={(p) => save(cat, p)} />
+        <CategoryCard key={cat.id} cat={cat} locked={data.locked || !data.active} onChange={(p) => save(cat, p)} />
       ))}
     </>
   );

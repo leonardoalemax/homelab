@@ -39,7 +39,7 @@ type heartCategory struct {
 func (a *App) heartResults(ctx context.Context) ([]heartCategory, error) {
 	rows, err := a.db.Query(ctx, `
 		SELECT c.id, c.name, c.winner_nominee_id, n.id, n.name,
-		       count(p.user_id) FILTER (WHERE u.role = 'user' AND u.username IS NOT NULL)::int AS votes
+		       count(p.user_id) FILTER (WHERE u.role = 'user' AND u.username IS NOT NULL AND u.bolao_paid_at IS NOT NULL)::int AS votes
 		FROM categories c
 		JOIN nominees n ON n.category_id = c.id
 		LEFT JOIN picks p ON p.heart_nominee_id = n.id
