@@ -44,6 +44,7 @@ export default function Nav() {
       <nav>
         {link("/bolao", "Bolão")}
         {link("/bingo", "Bingo")}
+        {link("/resultados", "Resultados")}
         {user?.role === "admin" && link("/admin", "Admin")}
       </nav>
       <div className="who">

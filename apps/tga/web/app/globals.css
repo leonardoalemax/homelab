@@ -121,28 +121,31 @@ a.lnk { color: var(--gold); text-decoration: underline; text-underline-offset: 2
 
 /* ---- bingo ---- */
 .bingo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.bingo-grid .cell { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; text-align: center;
-  padding: .3rem; font-size: .72rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; background: var(--panel-2);
+.bingo-grid .cell { position: relative; min-height: 6.5rem; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: .45rem; font-size: 1.02rem; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; background: var(--panel-2);
   border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.bingo-grid .cell.on, .bingo-grid .cell.line { padding-top: 1.05rem; }
 .bingo-grid .cell.on { background: var(--gold-soft); border-color: var(--gold); color: var(--text); }
 .bingo-grid .cell.line { background: var(--gold); border-color: var(--gold); color: #1a1405; font-weight: 700; }
-.bingo-grid .cell .tick { position: absolute; top: 2px; right: 5px; font-size: .7rem; color: var(--gold); }
+.bingo-grid .cell .tick { position: absolute; top: 3px; right: 6px; font-size: .85rem; color: var(--gold); }
 .bingo-grid .cell.line .tick { color: #1a1405; }
 .bingo-grid .cell.free { background: var(--gold-soft); border-color: var(--gold); color: var(--text); }
 .bingo-grid .cell.free.line { background: var(--gold); border-color: var(--gold); color: #1a1405; }
 .free-logo { display: flex; flex-direction: column; align-items: center; line-height: 1.05; letter-spacing: .08em; }
-.free-logo .brand-mark { font-size: 1.1rem; }
-.free-logo b { font-size: .95rem; font-weight: 800; }
-.free-logo small { font-size: .7rem; font-weight: 700; opacity: .85; }
+.free-logo .brand-mark { font-size: 1.4rem; }
+.free-logo b { font-size: 1.15rem; font-weight: 800; }
+.free-logo small { font-size: .85rem; font-weight: 700; opacity: .85; }
 .cell.line .free-logo .brand-mark, .cell.free.line .brand-mark { color: #1a1405; }
 .uuid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8em; font-weight: 600; word-break: break-all; }
 .bingo-grid.locked .cell.free { filter: none; color: var(--text); }
-.bingo-grid.locked .cell { color: var(--line); font-size: 1.1rem; filter: blur(1.5px); }
+.bingo-grid.locked .cell { color: var(--line); font-size: 1.1rem; filter: blur(1.5px); min-height: 4.5rem; }
 .card.has-bingo { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-soft), 0 0 24px var(--gold-soft); }
 .pending-card { opacity: .92; }
 .payinfo { white-space: pre-wrap; background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: .7rem .9rem; margin: 0; }
-@media (max-width: 560px) { .cat-head h2 .uuid { font-size: .62em; } .free-logo .brand-mark { font-size: .8rem; } .free-logo b { font-size: .7rem; } .free-logo small { font-size: .55rem; } .bingo-grid { gap: 4px; } .bingo-grid .cell { font-size: .58rem; padding: .1rem; border-radius: 8px; hyphens: auto; } .bingo-grid .cell .tick { top: 1px; right: 3px; font-size: .6rem; } }
+@media (max-width: 560px) { .cat-head h2 .uuid { font-size: .62em; } .free-logo .brand-mark { font-size: .8rem; } .free-logo b { font-size: .8rem; } .free-logo small { font-size: .62rem; } .bingo-grid { gap: 4px; } .bingo-grid .cell { font-size: .74rem; min-height: 5rem; padding: .15rem; border-radius: 8px; hyphens: auto; } .bingo-grid .cell .tick { top: 1px; right: 3px; font-size: .7rem; } }
 
 label.check { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--text); }
 label.check input { width: auto; }
 .event-row .pickbtn { flex: none; }
+
+.small-note { font-size: .78rem; font-weight: 400; margin-top: .1rem; }

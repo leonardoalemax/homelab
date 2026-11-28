@@ -15,8 +15,8 @@ export default function Home() {
           <Link href="/entrar" className="btn">
             Entrar com meu código
           </Link>
-          <Link href="/bolao/ranking" className="btn ghost">
-            Ver ranking
+          <Link href="/resultados" className="btn ghost">
+            Ver resultados
           </Link>
         </div>
       </section>

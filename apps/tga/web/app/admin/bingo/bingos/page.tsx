@@ -50,7 +50,7 @@ export default function Bingos() {
       <div className="card row">
         <div className="grow">
           <h2 style={{ margin: 0 }}>Avisos de bingo</h2>
-          <span className="muted">Cada vez que uma cartela ativa fecha uma linha, coluna, diagonal ou fica cheia, você é avisado.</span>
+          <span className="muted">Cada vez que uma cartela ativa fecha uma linha, uma coluna ou fica cheia, você é avisado.</span>
         </div>
         <button className="ghost" onClick={sendTest} disabled={busy}>{busy ? "Enviando…" : "enviar aviso de teste"}</button>
       </div>

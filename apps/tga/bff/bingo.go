@@ -22,7 +22,7 @@ const (
 // ---------- linhas ----------
 
 // completedLines devolve os tipos de bingo fechados: "row-1".."row-5", "col-1".."col-5",
-// "diag-1" (↘), "diag-2" (↙) e "full" (cartela cheia).
+// e "full" (cartela cheia). Diagonais NÃO contam como bingo.
 func completedLines(m [gridSize]bool) []string {
 	out := []string{}
 	all := func(idx ...int) bool {
@@ -43,12 +43,6 @@ func completedLines(m [gridSize]bool) []string {
 			out = append(out, fmt.Sprintf("col-%d", c+1))
 		}
 	}
-	if all(0, 6, 12, 18, 24) {
-		out = append(out, "diag-1")
-	}
-	if all(4, 8, 12, 16, 20) {
-		out = append(out, "diag-2")
-	}
 	full := true
 	for _, v := range m {
 		full = full && v
@@ -63,10 +57,6 @@ func lineLabel(kind string) string {
 	switch {
 	case kind == "full":
 		return "cartela cheia"
-	case kind == "diag-1":
-		return "a diagonal ↘"
-	case kind == "diag-2":
-		return "a diagonal ↙"
 	case strings.HasPrefix(kind, "row-"):
 		return "a linha " + strings.TrimPrefix(kind, "row-")
 	case strings.HasPrefix(kind, "col-"):

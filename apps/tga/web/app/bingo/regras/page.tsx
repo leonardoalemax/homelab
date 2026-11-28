@@ -14,7 +14,7 @@ export default function RegrasBingo() {
             vencedor agradece a família”).
           </li>
           <li>
-            Cada cartela tem <b>24 dessas coisas</b>, sorteadas, em uma grade 5×5. A casa do <b>meio</b> é o coringa <b>★ TGA 2026</b>: ela já vem marcada em todas as cartelas e vale para qualquer linha, coluna ou diagonal que passe por ela.
+            Cada cartela tem <b>24 dessas coisas</b>, sorteadas, em uma grade 5×5. A casa do <b>meio</b> é o coringa <b>★ TGA 2026</b>: ela já vem marcada em todas as cartelas e vale para a linha e a coluna do meio.
           </li>
           <li>
             Durante a transmissão, o organizador marca o que aconteceu e <b>suas cartelas são marcadas automaticamente</b>.
@@ -27,7 +27,7 @@ export default function RegrasBingo() {
         <h2>O que é um bingo</h2>
         <ul className="plain">
           <li>
-            Fechar uma <b>linha</b>, uma <b>coluna</b> ou uma das duas <b>diagonais</b> é um bingo.
+            Fechar uma <b>linha</b> ou uma <b>coluna</b> inteira é um bingo. <b>Diagonais não contam.</b>
           </li>
           <li>
             Fechar a cartela inteira é <b>cartela cheia</b>.

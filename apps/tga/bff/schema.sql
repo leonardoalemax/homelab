@@ -111,3 +111,6 @@ CREATE TABLE IF NOT EXISTS bingo_alerts (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (card_id, kind)
 );
+
+-- Diagonais deixaram de contar como bingo: descarta avisos antigos desse tipo.
+DELETE FROM bingo_alerts WHERE kind LIKE 'diag-%';

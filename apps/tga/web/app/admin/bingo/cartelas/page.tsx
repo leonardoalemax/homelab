@@ -166,7 +166,7 @@ export default function CartelasAdmin() {
                   </tr>
                   {open.has(c.id) && (
                     <tr className="invite-row">
-                      <td colSpan={5} style={{ maxWidth: 480 }}>
+                      <td colSpan={5} style={{ maxWidth: 760 }}>
                         <BingoGrid items={c.items} lines={c.lines} />
                       </td>
                     </tr>

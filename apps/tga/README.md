@@ -36,6 +36,7 @@ Duas áreas: **Bolão** (`/bolao`) e **Bingo** (`/bingo`).
 
 | Rota | O que é |
 |---|---|
+| `/resultados` | Página pública em duas abas. **Bolão:** classificação dos jogadores. **Bingo:** lista as cartelas que fecharam bingo (na ordem em que aconteceram, sem pontuação nem desempate) com o botão **ver cartela**; cartelas sem bingo nunca são expostas |
 | `/bolao` → `/bolao/palpites` | Área do bolão: **Meus palpites**, **Ranking** (`/bolao/ranking`, público) e **Regras** (`/bolao/regras`, público) |
 | `/bingo` → `/bingo/cartelas` | Área do bingo: **Minhas cartelas** (pedir cartela, ver marcações ao vivo) e **Regras** (`/bingo/regras`, público) |
 | `/entrar` | Entrada com convite (`?codigo=`) ou login |
@@ -59,7 +60,7 @@ como publicados.
   admin, ela fica ativa e aparece. Cada pessoa pode ter até 5 cartelas aguardando pagamento.
 - **Marcação automática:** marcar um evento no painel marca todas as cartelas ativas que o têm. A tela do usuário se
   atualiza sozinha a cada 10 s.
-- **Bingo:** fechar uma linha, coluna ou diagonal (ou a cartela inteira). Cada cartela avisa **uma vez por tipo de
+- **Bingo:** fechar uma linha ou coluna (diagonais não contam) ou a cartela inteira. Cada cartela avisa **uma vez por tipo de
   linha**; desmarcar e marcar de novo não repete. Ativar uma cartela que já nasce com linha fechada também avisa.
 - **Aviso:** configure `TGA_NOTIFY_URL` (webhook do Discord ou tópico do [ntfy](https://ntfy.sh)). A aba **Bingos** tem o
   histórico e um botão de aviso de teste.
@@ -112,7 +113,7 @@ TGA_BFF_URL=http://localhost:8080 npm run dev
 
 ## API (resumo)
 
-Público: `GET /api/auth/invite?code=`, `POST /api/auth/redeem`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`.
+Público: `GET /api/auth/invite?code=`, `POST /api/auth/redeem`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (pontuação de cada jogador no bolão e no bingo).
 Logado: `GET /api/me`, `PUT /api/me/username`, `GET /api/bolao`, `PUT /api/bolao/picks/{categoriaId}`.
 Bingo (logado): `GET/POST /api/bingo/cards`, `DELETE /api/bingo/cards/{id}` (o próprio usuário cancela só cartela pendente; ativa exige o admin). Admin: `/api/admin/bingo/{events,cards,alerts,settings,notify-test}`.
 Admin: `/api/admin/users` (criar, renomear, novo código, excluir), `/api/admin/invite-template`, `/api/admin/bolao/lock`,

@@ -12,6 +12,7 @@ export default function Cartelas() {
   const [authed, setAuthed] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +72,8 @@ export default function Cartelas() {
   }
   if (!data) return <p className="muted">{error || "Carregando…"}</p>;
 
+  // aba selecionada (se sumiu, cai na primeira ativa ou na primeira cartela)
+  const current = data.cards.find((c) => c.id === sel) ?? data.cards.find((c) => c.status === "ativa") ?? data.cards[0];
   const pending = data.cards.filter((c) => c.status === "pendente");
   const active = data.cards.filter((c) => c.status === "ativa");
 
@@ -113,9 +116,26 @@ export default function Cartelas() {
         </div>
       )}
 
-      {data.cards.map((c) => (
-        <CardView key={c.id} card={c} onCancel={cancel} />
-      ))}
+      {data.cards.length > 0 && (
+        <>
+          <div className="tabs" role="tablist" aria-label="Minhas cartelas">
+            {data.cards.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={current.id === c.id}
+                className={current.id === c.id ? "on" : ""}
+                onClick={() => setSel(c.id)}
+              >
+                <span className="uuid">#{c.code.slice(0, 8)}</span>
+                {c.status === "pendente" ? " ⏳" : bingoLines(c.lines).length > 0 ? " 🎉" : ""}
+              </button>
+            ))}
+          </div>
+          <CardView key={current.id} card={current} onCancel={cancel} />
+        </>
+      )}
     </>
   );
 }

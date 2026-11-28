@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
@@ -135,8 +136,17 @@ func (a *App) handlePutPick(w http.ResponseWriter, r *http.Request, u User) {
 
 // GET /api/ranking — público. Em cada categoria: acerto do coração = 1 ponto, acerto do
 // "vai ganhar" = 2 pontos, tudo multiplicado pelo peso da categoria (Game of the Year = 2).
-func (a *App) handleRanking(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+type rankEntry struct {
+	Position    int    `json:"position"`
+	Username    string `json:"username"`
+	Points      int    `json:"points"`
+	HeartHits   int    `json:"heartHits"`
+	PredictHits int    `json:"predictHits"`
+	Picks       int    `json:"picks"`
+}
+
+// rankingEntries calcula a classificação do bolão (todos os jogadores, já ordenados e com posição).
+func (a *App) rankingEntries(ctx context.Context) ([]rankEntry, error) {
 	rows, err := a.db.Query(ctx, `
 		SELECT u.username,
 		       count(c.id) FILTER (WHERE p.heart_nominee_id   = c.winner_nominee_id) AS heart_hits,
@@ -151,25 +161,14 @@ func (a *App) handleRanking(w http.ResponseWriter, r *http.Request) {
 		GROUP BY u.id, u.username
 		ORDER BY points DESC, predict_hits DESC, lower(u.username)`, heartPoints, predictPoints)
 	if err != nil {
-		writeErr(w, 500, "erro interno")
-		return
+		return nil, err
 	}
 	defer rows.Close()
-
-	type entry struct {
-		Position    int    `json:"position"`
-		Username    string `json:"username"`
-		Points      int    `json:"points"`
-		HeartHits   int    `json:"heartHits"`
-		PredictHits int    `json:"predictHits"`
-		Picks       int    `json:"picks"`
-	}
-	out := []entry{}
+	out := []rankEntry{}
 	for rows.Next() {
-		var e entry
+		var e rankEntry
 		if err := rows.Scan(&e.Username, &e.HeartHits, &e.PredictHits, &e.Picks, &e.Points); err != nil {
-			writeErr(w, 500, "erro interno")
-			return
+			return nil, err
 		}
 		out = append(out, e)
 	}
@@ -183,6 +182,17 @@ func (a *App) handleRanking(w http.ResponseWriter, r *http.Request) {
 		default:
 			out[i].Position = i + 1
 		}
+	}
+	return out, rows.Err()
+}
+
+func (a *App) handleRanking(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	out, err := a.rankingEntries(ctx)
+	if err != nil {
+		log.Printf("ranking: %v", err)
+		writeErr(w, 500, "erro interno")
+		return
 	}
 
 	var decided, total, maxPoints int
