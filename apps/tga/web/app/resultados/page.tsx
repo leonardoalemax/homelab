@@ -24,14 +24,17 @@ type ResultCard = {
   items: BingoItem[];
   at: string;
 };
+type HeartNominee = { name: string; votes: number; leader: boolean; winner: boolean };
+type HeartCategory = { name: string; votes: number; decided: boolean; nominees: HeartNominee[] };
 type Results = {
+  hearts: HeartCategory[];
   bolao: { decided: number; total: number; maxPoints: number };
   bingo: { events: number; happened: number; cardItems: number };
   entries: Entry[];
   bingoCards: ResultCard[];
 };
 
-type Tab = "bolao" | "bingo";
+type Tab = "bolao" | "bingo" | "coracao";
 
 export default function Resultados() {
   const [data, setData] = useState<Results | null>(null);
@@ -83,11 +86,19 @@ export default function Resultados() {
         <button type="button" role="tab" aria-selected={tab === "bingo"} className={tab === "bingo" ? "on" : ""} onClick={() => setTab("bingo")}>
           Bingo
         </button>
+        <button type="button" role="tab" aria-selected={tab === "coracao"} className={tab === "coracao" ? "on" : ""} onClick={() => setTab("coracao")}>
+          ❤️ Coração
+        </button>
       </div>
 
       {tab === "bolao" ? (
         <p className="muted">
           {data.bolao.decided} de {data.bolao.total} categorias com resultado
+        </p>
+      ) : tab === "coracao" ? (
+        <p className="muted">
+          Quem está na frente no voto do coração em cada categoria, entre {players.length} participante
+          {players.length === 1 ? "" : "s"}
         </p>
       ) : (
         <p className="muted">
@@ -96,7 +107,39 @@ export default function Resultados() {
         </p>
       )}
 
-      <div className="card scroll">
+      {tab === "coracao" && (
+        <div className="hearts">
+          {(data.hearts ?? []).map((c) => {
+            const max = Math.max(0, ...c.nominees.map((n) => n.votes));
+            return (
+              <section key={c.name} className="card heart-cat">
+                <div className="cat-head">
+                  <h2>{c.name}</h2>
+                  <span className="muted small-note">
+                    {c.votes} voto{c.votes === 1 ? "" : "s"}
+                  </span>
+                </div>
+                {c.nominees.map((n) => (
+                  <div key={n.name} className={`heart-row ${n.leader ? "lead" : ""}`}>
+                    <div className="heart-name">
+                      {n.leader && <span title="na frente">❤️ </span>}
+                      {n.name}
+                      {n.winner && <span className="badge done" style={{ marginLeft: ".4rem" }}>🏆 venceu</span>}
+                    </div>
+                    <div className="heart-bar" aria-hidden>
+                      <span style={{ width: max > 0 ? `${(n.votes / max) * 100}%` : "0%" }} />
+                    </div>
+                    <div className="heart-count">{n.votes}</div>
+                  </div>
+                ))}
+              </section>
+            );
+          })}
+          {(data.hearts ?? []).length === 0 && <p className="muted">Nenhuma categoria cadastrada.</p>}
+        </div>
+      )}
+
+      <div className="card scroll" style={tab === "coracao" ? { display: "none" } : undefined}>
         {tab === "bolao" ? (
           players.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>Ninguém entrou ainda.</p>
@@ -183,6 +226,11 @@ export default function Resultados() {
           <>
             ❤️ vale 1 ponto e 🏆 vale 2 por acerto, e o Game of the Year vale o dobro (máximo de {data.bolao.maxPoints} pontos).
             Desempate: mais acertos de quem vai ganhar.
+          </>
+        ) : tab === "coracao" ? (
+          <>
+            Cada participante tem 1 voto do coração por categoria. O ❤️ marca quem está na frente (empates dividem), e 🏆 mostra o
+            vencedor real quando o organizador o define. A lista mostra só as contagens, não quem votou em quem.
           </>
         ) : (
           <>

@@ -220,3 +220,15 @@ body.print-preview .print-sheet { display: block; background: #fff; }
 .print-sheet .ps-free .free-logo .brand-mark { font-size: 22pt; }
 .print-sheet .ps-free .free-logo b { font-size: 15pt; }
 .print-sheet .ps-free .free-logo small { font-size: 11pt; }
+
+/* voto do coração por categoria */
+.hearts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: .9rem; align-items: start; }
+.heart-cat { margin: 0; }
+.heart-cat .cat-head h2 { font-size: 1.05rem; }
+.heart-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 1.6rem; align-items: center; gap: .6rem; padding: .3rem 0; font-size: .92rem; }
+.heart-name { overflow-wrap: anywhere; color: var(--muted); }
+.heart-row.lead .heart-name { color: var(--text); font-weight: 600; }
+.heart-bar { height: .55rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.heart-bar span { display: block; height: 100%; background: var(--muted); border-radius: 999px; }
+.heart-row.lead .heart-bar span { background: var(--gold); }
+.heart-count { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }

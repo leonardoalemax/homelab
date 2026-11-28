@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"sort"
@@ -17,6 +18,67 @@ type resultCard struct {
 	Lines    []string  `json:"lines"`
 	Items    []itemDTO `json:"items"`
 	At       time.Time `json:"at"` // quando a cartela fez o primeiro bingo
+}
+
+// Voto do coração por categoria: quantos participantes escolheram cada indicado (só contagens, sem nomes de quem votou).
+type heartNominee struct {
+	Name   string `json:"name"`
+	Votes  int    `json:"votes"`
+	Leader bool   `json:"leader"` // está na frente (empates dividem a liderança)
+	Winner bool   `json:"winner"` // venceu de verdade na premiação
+}
+
+type heartCategory struct {
+	Name     string         `json:"name"`
+	Votes    int            `json:"votes"` // participantes que votaram no coração nesta categoria
+	Decided  bool           `json:"decided"`
+	Nominees []heartNominee `json:"nominees"`
+}
+
+// heartResults conta o ❤️ de cada indicado entre os jogadores (admin não entra, como no ranking).
+func (a *App) heartResults(ctx context.Context) ([]heartCategory, error) {
+	rows, err := a.db.Query(ctx, `
+		SELECT c.id, c.name, c.winner_nominee_id, n.id, n.name,
+		       count(p.user_id) FILTER (WHERE u.role = 'user' AND u.username IS NOT NULL)::int AS votes
+		FROM categories c
+		JOIN nominees n ON n.category_id = c.id
+		LEFT JOIN picks p ON p.heart_nominee_id = n.id
+		LEFT JOIN users u ON u.id = p.user_id
+		GROUP BY c.id, c.name, c.position, c.winner_nominee_id, n.id, n.name
+		ORDER BY c.position, c.id, votes DESC, lower(n.name)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []heartCategory{}
+	lastCat := -1
+	for rows.Next() {
+		var catID, nomID, votes int
+		var catName, nomName string
+		var winner *int
+		if err := rows.Scan(&catID, &catName, &winner, &nomID, &nomName, &votes); err != nil {
+			return nil, err
+		}
+		if catID != lastCat {
+			out = append(out, heartCategory{Name: catName, Decided: winner != nil, Nominees: []heartNominee{}})
+			lastCat = catID
+		}
+		c := &out[len(out)-1]
+		c.Votes += votes
+		c.Nominees = append(c.Nominees, heartNominee{Name: nomName, Votes: votes, Winner: winner != nil && *winner == nomID})
+	}
+	for i := range out {
+		top := 0
+		for _, n := range out[i].Nominees {
+			if n.Votes > top {
+				top = n.Votes
+			}
+		}
+		for j := range out[i].Nominees {
+			out[i].Nominees[j].Leader = top > 0 && out[i].Nominees[j].Votes == top
+		}
+	}
+	return out, rows.Err()
 }
 
 type resultEntry struct {
@@ -109,7 +171,14 @@ func (a *App) handleResults(w http.ResponseWriter, r *http.Request) {
 		log.Printf("resultados: eventos: %v", err)
 	}
 
+	hearts, err := a.heartResults(ctx)
+	if err != nil {
+		log.Printf("resultados: corações: %v", err)
+		hearts = []heartCategory{}
+	}
+
 	writeJSON(w, 200, map[string]any{
+		"hearts":     hearts,
 		"bolao":      map[string]int{"decided": decided, "total": totalCats, "maxPoints": maxPoints},
 		"bingo":      map[string]int{"events": events, "happened": happened, "cardItems": itemsPerCard},
 		"entries":    entries,
