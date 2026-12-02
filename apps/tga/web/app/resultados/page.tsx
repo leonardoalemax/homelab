@@ -28,13 +28,14 @@ type HeartNominee = { name: string; votes: number; leader: boolean; winner: bool
 type HeartCategory = { name: string; votes: number; decided: boolean; nominees: HeartNominee[] };
 type Results = {
   hearts: HeartCategory[];
+  trophies: HeartCategory[];
   bolao: { decided: number; total: number; maxPoints: number };
   bingo: { events: number; happened: number; cardItems: number };
   entries: Entry[];
   bingoCards: ResultCard[];
 };
 
-type Tab = "bolao" | "bingo" | "coracao";
+type Tab = "bolao" | "bingo" | "coracao" | "trofeu";
 
 export default function Resultados() {
   const [data, setData] = useState<Results | null>(null);
@@ -89,6 +90,9 @@ export default function Resultados() {
         <button type="button" role="tab" aria-selected={tab === "coracao"} className={tab === "coracao" ? "on" : ""} onClick={() => setTab("coracao")}>
           ❤️ Coração
         </button>
+        <button type="button" role="tab" aria-selected={tab === "trofeu"} className={tab === "trofeu" ? "on" : ""} onClick={() => setTab("trofeu")}>
+          🏆 Troféu
+        </button>
       </div>
 
       {tab === "bolao" ? (
@@ -100,6 +104,11 @@ export default function Resultados() {
           Quem está na frente no voto do coração em cada categoria, entre {players.length} participante
           {players.length === 1 ? "" : "s"}
         </p>
+      ) : tab === "trofeu" ? (
+        <p className="muted">
+          Quem os participantes acham que vai ganhar em cada categoria, entre {players.length} participante
+          {players.length === 1 ? "" : "s"}
+        </p>
       ) : (
         <p className="muted">
           {cards.length} cartela{cards.length === 1 ? "" : "s"} com bingo · {data.bingo.happened} de {data.bingo.events} eventos
@@ -107,39 +116,15 @@ export default function Resultados() {
         </p>
       )}
 
-      {tab === "coracao" && (
-        <div className="hearts">
-          {(data.hearts ?? []).map((c) => {
-            const max = Math.max(0, ...c.nominees.map((n) => n.votes));
-            return (
-              <section key={c.name} className="card heart-cat">
-                <div className="cat-head">
-                  <h2>{c.name}</h2>
-                  <span className="muted small-note">
-                    {c.votes} voto{c.votes === 1 ? "" : "s"}
-                  </span>
-                </div>
-                {c.nominees.map((n) => (
-                  <div key={n.name} className={`heart-row ${n.leader ? "lead" : ""}`}>
-                    <div className="heart-name">
-                      {n.leader && <span title="na frente">❤️ </span>}
-                      {n.name}
-                      {n.winner && <span className="badge done" style={{ marginLeft: ".4rem" }}>🏆 venceu</span>}
-                    </div>
-                    <div className="heart-bar" aria-hidden>
-                      <span style={{ width: max > 0 ? `${(n.votes / max) * 100}%` : "0%" }} />
-                    </div>
-                    <div className="heart-count">{n.votes}</div>
-                  </div>
-                ))}
-              </section>
-            );
-          })}
-          {(data.hearts ?? []).length === 0 && <p className="muted">Nenhuma categoria cadastrada.</p>}
-        </div>
+      {(tab === "coracao" || tab === "trofeu") && (
+        <VoteGrid
+          cats={(tab === "coracao" ? data.hearts : data.trophies) ?? []}
+          icon={tab === "coracao" ? "❤️" : "🏆"}
+          winnerBadge={tab === "coracao" ? "🏆 venceu" : "👑 venceu"}
+        />
       )}
 
-      <div className="card scroll" style={tab === "coracao" ? { display: "none" } : undefined}>
+      <div className="card scroll" style={tab === "coracao" || tab === "trofeu" ? { display: "none" } : undefined}>
         {tab === "bolao" ? (
           players.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>Ninguém entrou ainda.</p>
@@ -232,6 +217,11 @@ export default function Resultados() {
             Cada participante tem 1 voto do coração por categoria. O ❤️ marca quem está na frente (empates dividem), e 🏆 mostra o
             vencedor real quando o organizador o define. A lista mostra só as contagens, não quem votou em quem.
           </>
+        ) : tab === "trofeu" ? (
+          <>
+            Cada participante tem 1 palpite de “vai ganhar” por categoria. O 🏆 marca quem está na frente (empates dividem), e 👑
+            mostra o vencedor real quando o organizador o define. A lista mostra só as contagens, não quem votou em quem.
+          </>
         ) : (
           <>
             Só aparecem as cartelas que fecharam bingo (uma linha ou coluna completa; diagonais não contam), na ordem em que os
@@ -241,5 +231,40 @@ export default function Resultados() {
         Atualiza sozinho a cada 30 segundos.
       </p>
     </>
+  );
+}
+
+// Cartões por categoria com barras de votos; o líder (empates dividem) fica em destaque.
+function VoteGrid({ cats, icon, winnerBadge }: { cats: HeartCategory[]; icon: string; winnerBadge: string }) {
+  return (
+    <div className="hearts">
+      {cats.map((c) => {
+        const max = Math.max(0, ...c.nominees.map((n) => n.votes));
+        return (
+          <section key={c.name} className="card heart-cat">
+            <div className="cat-head">
+              <h2>{c.name}</h2>
+              <span className="muted small-note">
+                {c.votes} voto{c.votes === 1 ? "" : "s"}
+              </span>
+            </div>
+            {c.nominees.map((n) => (
+              <div key={n.name} className={`heart-row ${n.leader ? "lead" : ""}`}>
+                <div className="heart-name">
+                  {n.leader && <span title="na frente">{icon} </span>}
+                  {n.name}
+                  {n.winner && <span className="badge done" style={{ marginLeft: ".4rem" }}>{winnerBadge}</span>}
+                </div>
+                <div className="heart-bar" aria-hidden>
+                  <span style={{ width: max > 0 ? `${(n.votes / max) * 100}%` : "0%" }} />
+                </div>
+                <div className="heart-count">{n.votes}</div>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+      {cats.length === 0 && <p className="muted">Nenhuma categoria cadastrada.</p>}
+    </div>
   );
 }

@@ -20,7 +20,7 @@ type resultCard struct {
 	At       time.Time `json:"at"` // quando a cartela fez o primeiro bingo
 }
 
-// Voto do coração por categoria: quantos participantes escolheram cada indicado (só contagens, sem nomes de quem votou).
+// Votos por categoria (❤️ coração ou 🏆 troféu "vai ganhar"): quantos participantes escolheram cada indicado (só contagens, sem nomes de quem votou).
 type heartNominee struct {
 	Name   string `json:"name"`
 	Votes  int    `json:"votes"`
@@ -37,12 +37,22 @@ type heartCategory struct {
 
 // heartResults conta o ❤️ de cada indicado entre os jogadores (admin não entra, como no ranking).
 func (a *App) heartResults(ctx context.Context) ([]heartCategory, error) {
+	return a.voteResults(ctx, "heart_nominee_id")
+}
+
+// trophyResults conta o 🏆 ("vai ganhar") de cada indicado, com as mesmas regras do coração.
+func (a *App) trophyResults(ctx context.Context) ([]heartCategory, error) {
+	return a.voteResults(ctx, "predict_nominee_id")
+}
+
+// voteResults: col é sempre uma constante interna (heart_nominee_id ou predict_nominee_id).
+func (a *App) voteResults(ctx context.Context, col string) ([]heartCategory, error) {
 	rows, err := a.db.Query(ctx, `
 		SELECT c.id, c.name, c.winner_nominee_id, n.id, n.name,
 		       count(p.user_id) FILTER (WHERE u.role = 'user' AND u.username IS NOT NULL AND u.bolao_paid_at IS NOT NULL)::int AS votes
 		FROM categories c
 		JOIN nominees n ON n.category_id = c.id
-		LEFT JOIN picks p ON p.heart_nominee_id = n.id
+		LEFT JOIN picks p ON p.`+col+` = n.id
 		LEFT JOIN users u ON u.id = p.user_id
 		GROUP BY c.id, c.name, c.position, c.winner_nominee_id, n.id, n.name
 		ORDER BY c.position, c.id, votes DESC, lower(n.name)`)
@@ -177,8 +187,15 @@ func (a *App) handleResults(w http.ResponseWriter, r *http.Request) {
 		hearts = []heartCategory{}
 	}
 
+	trophies, err := a.trophyResults(ctx)
+	if err != nil {
+		log.Printf("resultados: troféus: %v", err)
+		trophies = []heartCategory{}
+	}
+
 	writeJSON(w, 200, map[string]any{
 		"hearts":     hearts,
+		"trophies":   trophies,
 		"bolao":      map[string]int{"decided": decided, "total": totalCats, "maxPoints": maxPoints},
 		"bingo":      map[string]int{"events": events, "happened": happened, "cardItems": itemsPerCard},
 		"entries":    entries,

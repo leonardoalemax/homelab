@@ -35,7 +35,7 @@ Duas áreas: **Bolão** (`/bolao`) e **Bingo** (`/bingo`).
 
 | Rota | O que é |
 |---|---|
-| `/resultados` | Página pública em duas abas. **Bolão:** classificação dos jogadores. **❤️ Coração:** quem está na frente no voto do coração em cada categoria (só contagens). **Bingo:** lista as cartelas que fecharam bingo (na ordem em que aconteceram, sem pontuação nem desempate) com o botão **ver cartela**; cartelas sem bingo nunca são expostas |
+| `/resultados` | Página pública em quatro abas. **Bolão:** classificação dos jogadores. **❤️ Coração:** quem está na frente no voto do coração em cada categoria (só contagens). **🏆 Troféu:** o mesmo para o palpite de "vai ganhar", com 👑 no vencedor real. **Bingo:** lista as cartelas que fecharam bingo (na ordem em que aconteceram, sem pontuação nem desempate) com o botão **ver cartela**; cartelas sem bingo nunca são expostas |
 | `/bolao` → `/bolao/palpites` | Área do bolão: **Meus palpites**, **Ranking** (`/bolao/ranking`, público) e **Regras** (`/bolao/regras`, público) |
 | `/bingo` → `/bingo/cartelas` | Área do bingo: **Minhas cartelas** (pedir cartela, ver marcações ao vivo) e **Regras** (`/bingo/regras`, público) |
 | `/entrar` | Criar conta (username + senha + confirmação) ou login |
@@ -112,7 +112,7 @@ TGA_BFF_URL=http://localhost:8080 npm run dev
 
 ## API (resumo)
 
-Público: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
+Público: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração e do troféu por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
 Logado: `GET /api/me`, `PUT /api/me/username`, `GET /api/bolao`, `PUT /api/bolao/picks/{categoriaId}`.
 Bingo (logado): `GET/POST /api/bingo/cards`, `DELETE /api/bingo/cards/{id}` (o próprio usuário cancela só cartela pendente; ativa exige o admin). Admin: `/api/admin/bingo/{events,cards,alerts,settings,notify-test}`.
 Admin: `/api/admin/users` (listar, renomear, excluir, `PUT …/{id}/bolao-paid`), `/api/admin/bolao/lock`,
