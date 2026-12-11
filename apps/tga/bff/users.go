@@ -152,3 +152,44 @@ func (a *App) handleSetBolaoPaid(w http.ResponseWriter, r *http.Request, _ User)
 	}
 	writeJSON(w, 200, map[string]any{"id": id, "bolaoPaid": in.Paid})
 }
+
+// POST /api/admin/users/{id}/reset-password — coloca a senha temporária, encerra as sessões da
+// pessoa e obriga a troca no próximo login. Contas admin ficam de fora (a senha temporária é conhecida).
+func (a *App) handleResetPassword(w http.ResponseWriter, r *http.Request, _ User) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	hash, err := hashPassword(tempPassword)
+	if err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $1, must_change_password = true
+		WHERE id = $2 AND role = 'user' AND username IS NOT NULL`, hash, id)
+	if err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeErr(w, 404, "usuário não encontrado")
+		return
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"id": id, "tempPassword": tempPassword})
+}

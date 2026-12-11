@@ -20,6 +20,8 @@ Duas áreas: **Bolão** (`/bolao`) e **Bingo** (`/bingo`).
   é por username + senha.
 - **Senha:** trafega por TLS (Cloudflare → nginx) e é gravada apenas como hash **bcrypt** (custo 12).
   Sessão em cookie `HttpOnly` + `SameSite=Lax`; rate limit de 10 tentativas / 10 min por IP no login/cadastro.
+- **Esqueci a senha:** em **Admin → Usuários**, "resetar senha" define a senha temporária `RESETSUASENHA`, encerra as
+  sessões da pessoa e obriga a criação de uma senha nova no próximo login (`/nova-senha`). Não vale para contas admin.
 - **Bolão mediante pagamento.** A conta nova nasce **sem o bolão ativo**: a pessoa vê as categorias, mas não salva palpites, não
   aparece no ranking e não conta no voto do coração. O admin confirma o pagamento em **Admin → Usuários** ("ativar bolão";
   "desativar bolão" desfaz) e só então ela é ativada. Quem já existia quando o recurso entrou foi ativado automaticamente.
@@ -112,10 +114,10 @@ TGA_BFF_URL=http://localhost:8080 npm run dev
 
 ## API (resumo)
 
-Público: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração e do troféu por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
+Público: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `PUT /api/me/password` (troca obrigatória após reset), `GET /api/ranking`, `GET /api/results` (bolão, cartelas com bingo e voto do coração e do troféu por categoria), `GET /api/bingo/events` (todos os eventos, com descrição/ícone e se já aconteceram, usado nas regras do bingo).
 Logado: `GET /api/me`, `PUT /api/me/username`, `GET /api/bolao`, `PUT /api/bolao/picks/{categoriaId}`.
 Bingo (logado): `GET/POST /api/bingo/cards`, `DELETE /api/bingo/cards/{id}` (o próprio usuário cancela só cartela pendente; ativa exige o admin). Admin: `/api/admin/bingo/{events,cards,alerts,settings,notify-test}`.
-Admin: `/api/admin/users` (listar, renomear, excluir, `PUT …/{id}/bolao-paid`), `/api/admin/bolao/lock`,
+Admin: `/api/admin/users` (listar, renomear, excluir, `PUT …/{id}/bolao-paid`, `POST …/{id}/reset-password`), `/api/admin/bolao/lock`,
 `/api/admin/categories` (inclui `{id}/winner` e `{id}/weight`), `/api/admin/nominees`.
 
 ## Exportar cartela em PDF

@@ -17,6 +17,9 @@ import (
 
 const sessionCookie = "tga_session"
 
+// tempPassword é a senha que o admin coloca em quem esqueceu a sua; a troca é obrigatória no login.
+const tempPassword = "RESETSUASENHA"
+
 var usernameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{3,24}$`)
 
 // A senha trafega por TLS (Cloudflare -> nginx) e é guardada apenas como hash bcrypt.
@@ -34,6 +37,8 @@ func validatePassword(pw string) string {
 		return "a senha precisa ter pelo menos 8 caracteres"
 	case len(pw) > 72:
 		return "a senha pode ter no máximo 72 caracteres"
+	case strings.EqualFold(pw, tempPassword):
+		return "essa é a senha temporária; escolha outra"
 	}
 	return ""
 }
@@ -81,10 +86,10 @@ func (a *App) currentUser(r *http.Request) (User, error) {
 	}
 	var u User
 	err = a.db.QueryRow(r.Context(), `
-		SELECT u.id, u.username, u.role
+		SELECT u.id, u.username, u.role, u.must_change_password
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > now() AND u.username IS NOT NULL`,
-		tokenHash(c.Value)).Scan(&u.ID, &u.Username, &u.Role)
+		tokenHash(c.Value)).Scan(&u.ID, &u.Username, &u.Role, &u.MustChangePassword)
 	return u, err
 }
 
@@ -155,8 +160,8 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var u User
 	var hash string
 	err := a.db.QueryRow(r.Context(),
-		`SELECT id, username, role, password_hash FROM users WHERE lower(username) = lower($1) AND password_hash IS NOT NULL`,
-		strings.TrimSpace(in.Username)).Scan(&u.ID, &u.Username, &u.Role, &hash)
+		`SELECT id, username, role, must_change_password, password_hash FROM users WHERE lower(username) = lower($1) AND password_hash IS NOT NULL`,
+		strings.TrimSpace(in.Username)).Scan(&u.ID, &u.Username, &u.Role, &u.MustChangePassword, &hash)
 	if err != nil {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(in.Password))
 		writeErr(w, 401, "username ou senha incorretos")
@@ -208,5 +213,46 @@ func (a *App) handleChangeUsername(w http.ResponseWriter, r *http.Request, u Use
 		return
 	}
 	u.Username = in.Username
+	writeJSON(w, 200, u)
+}
+
+// PUT /api/me/password {password, confirm} — troca obrigatória de quem entrou com a senha temporária.
+func (a *App) handleChangePassword(w http.ResponseWriter, r *http.Request, u User) {
+	if !u.MustChangePassword {
+		writeErr(w, 409, "não há troca de senha pendente")
+		return
+	}
+	var in credentials
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if msg := validatePassword(in.Password); msg != "" {
+		writeErr(w, 400, msg)
+		return
+	}
+	if in.Password != in.Confirm {
+		writeErr(w, 400, "as senhas não conferem")
+		return
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	ctx := r.Context()
+	if _, err := a.db.Exec(ctx, `UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2`, hash, u.ID); err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	// derruba qualquer sessão aberta com a senha temporária e abre uma nova para esta pessoa
+	if _, err := a.db.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, u.ID); err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	if err := a.startSession(w, r, u.ID); err != nil {
+		writeErr(w, 500, "erro interno")
+		return
+	}
+	u.MustChangePassword = false
 	writeJSON(w, 200, u)
 }

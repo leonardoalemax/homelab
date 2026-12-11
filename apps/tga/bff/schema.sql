@@ -125,3 +125,6 @@ DO $$ BEGIN
         UPDATE users SET bolao_paid_at = now() WHERE role = 'user' AND username IS NOT NULL;
     END IF;
 END $$;
+
+-- Recuperação de senha: o admin redefine para a senha temporária e a pessoa é obrigada a trocá-la ao entrar.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;

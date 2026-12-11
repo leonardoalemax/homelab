@@ -232,3 +232,6 @@ body.print-preview .print-sheet { display: block; background: #fff; }
 .heart-bar span { display: block; height: 100%; background: var(--muted); border-radius: 999px; }
 .heart-row.lead .heart-bar span { background: var(--gold); }
 .heart-count { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* botões de ação da tabela: quebram linha em vez de sair da tela */
+.actions { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: flex-end; }

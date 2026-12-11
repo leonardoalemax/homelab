@@ -24,6 +24,8 @@ type User struct {
 	ID       int    `json:"id"`
 	Username string `json:"username"`
 	Role     string `json:"role"`
+	// senha temporária definida pelo admin: precisa trocar antes de usar o site
+	MustChangePassword bool `json:"mustChangePassword"`
 }
 
 func (a *App) routes() http.Handler {
@@ -43,6 +45,7 @@ func (a *App) routes() http.Handler {
 
 	// usuário logado
 	m.HandleFunc("GET /api/me", a.auth("", a.handleMe))
+	m.HandleFunc("PUT /api/me/password", a.auth("", a.handleChangePassword))
 	m.HandleFunc("PUT /api/me/username", a.auth("", a.handleChangeUsername))
 	m.HandleFunc("GET /api/bolao", a.auth("", a.handleBolao))
 	m.HandleFunc("PUT /api/bolao/picks/{id}", a.auth("", a.handlePutPick))
@@ -53,6 +56,7 @@ func (a *App) routes() http.Handler {
 	// admin
 	m.HandleFunc("GET /api/admin/users", a.auth("admin", a.handleAdminUsers))
 	m.HandleFunc("PUT /api/admin/users/{id}", a.auth("admin", a.handleRenameUser))
+	m.HandleFunc("POST /api/admin/users/{id}/reset-password", a.auth("admin", a.handleResetPassword))
 	m.HandleFunc("PUT /api/admin/users/{id}/bolao-paid", a.auth("admin", a.handleSetBolaoPaid))
 	m.HandleFunc("DELETE /api/admin/users/{id}", a.auth("admin", a.handleDeleteUser))
 	m.HandleFunc("PUT /api/admin/bolao/lock", a.auth("admin", a.handleSetLock))
@@ -100,6 +104,11 @@ func (a *App) auth(role string, h func(http.ResponseWriter, *http.Request, User)
 		u, err := a.currentUser(r)
 		if err != nil {
 			writeErr(w, 401, "não autenticado")
+			return
+		}
+		// com senha temporária, só pode ver quem é e escolher a senha nova
+		if u.MustChangePassword && r.URL.Path != "/api/me" && r.URL.Path != "/api/me/password" {
+			writeErr(w, 403, "defina uma nova senha antes de continuar")
 			return
 		}
 		if role == "admin" && u.Role != "admin" {

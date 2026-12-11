@@ -14,12 +14,17 @@ export default function Nav() {
   useEffect(() => {
     let alive = true;
     api<User>("/me")
-      .then((u) => alive && setUser(u))
+      .then((u) => {
+        if (!alive) return;
+        setUser(u);
+        // senha temporária: só sai desta tela depois de criar a nova
+        if (u.mustChangePassword && pathname !== "/nova-senha") router.replace("/nova-senha");
+      })
       .catch(() => alive && setUser(null));
     return () => {
       alive = false;
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   async function logout() {
     await api("/auth/logout", { method: "POST", body: {} }).catch(() => {});

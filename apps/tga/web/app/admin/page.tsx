@@ -16,6 +16,7 @@ type AdminUser = {
 export default function UsersAdmin() {
   const [rows, setRows] = useState<AdminUser[]>([]);
   const [error, setError] = useState("");
+  const [flash, setFlash] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
 
@@ -26,6 +27,15 @@ export default function UsersAdmin() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function resetPassword(u: AdminUser) {
+    if (!window.confirm(`Redefinir a senha de ${u.name}? Ela passa a ser RESETSUASENHA, as sessões abertas são encerradas e a pessoa precisa criar uma senha nova ao entrar.`)) return;
+    setFlash("");
+    await run(async () => {
+      const r = await api<{ tempPassword: string }>(`/admin/users/${u.id}/reset-password`, { method: "POST", body: {} });
+      setFlash(`Senha de ${u.name} redefinida. Avise para entrar como @${u.username} com a senha ${r.tempPassword} e criar uma nova.`);
+    });
+  }
 
   async function run(fn: () => Promise<unknown>) {
     setError("");
@@ -45,6 +55,7 @@ export default function UsersAdmin() {
           O cadastro é aberto (<b>/entrar</b>), mas a pessoa só palpita e entra no ranking do bolão depois que você confirma o pagamento aqui.
         </p>
         {error && <div className="msg err">{error}</div>}
+        {flash && <div className="msg ok">{flash}</div>}
       </div>
 
       <div className="card scroll">
@@ -90,7 +101,8 @@ export default function UsersAdmin() {
                   )}
                 </td>
                 <td className="num">{u.picks}</td>
-                <td className="num" style={{ whiteSpace: "nowrap" }}>
+                <td>
+                  <div className="actions">
                   {u.role !== "admin" && (
                     <>
                       <button
@@ -98,13 +110,17 @@ export default function UsersAdmin() {
                         onClick={() => run(() => api(`/admin/users/${u.id}/bolao-paid`, { method: "PUT", body: { paid: !u.bolaoPaid } }))}
                       >
                         {u.bolaoPaid ? "desativar bolão" : "ativar bolão"}
-                      </button>{" "}
+                      </button>
                     </>
                   )}
                   <button className="ghost small" onClick={() => { setEditing(u.id); setEditName(u.name); }}>renomear</button>
                   {u.role !== "admin" && (
                     <>
-                      {" "}
+                      <button className="ghost small" onClick={() => resetPassword(u)}>resetar senha</button>
+                    </>
+                  )}
+                  {u.role !== "admin" && (
+                    <>
                       <button
                         className="danger small"
                         onClick={() => {
@@ -117,6 +133,7 @@ export default function UsersAdmin() {
                       </button>
                     </>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}

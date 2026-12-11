@@ -29,7 +29,7 @@ export async function api<T = unknown>(
   return data as T;
 }
 
-export type User = { id: number; username: string; role: "user" | "admin" };
+export type User = { id: number; username: string; role: "user" | "admin"; mustChangePassword?: boolean };
 
 export type Nominee = { id: number; name: string };
 export type Pick = { heartId: number | null; predictId: number | null };

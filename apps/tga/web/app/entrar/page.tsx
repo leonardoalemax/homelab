@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, type User } from "@/lib/api";
 
 export default function Entrar() {
   const router = useRouter();
@@ -25,12 +25,14 @@ export default function Entrar() {
     }
     setBusy(true);
     try {
+      let mustChange = false;
       if (register) {
         await api("/auth/register", { method: "POST", body: { username, password, confirm } });
       } else {
-        await api("/auth/login", { method: "POST", body: { username, password } });
+        const u = await api<User>("/auth/login", { method: "POST", body: { username, password } });
+        mustChange = !!u.mustChangePassword;
       }
-      router.push("/bolao");
+      router.push(mustChange ? "/nova-senha" : "/bolao");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao entrar");
     } finally {
@@ -55,6 +57,8 @@ export default function Entrar() {
           Já tenho conta
         </button>
       </div>
+
+      {!register && <p className="muted" style={{ fontSize: ".85rem" }}>Esqueceu a senha? Peça ao organizador para redefini-la.</p>}
 
       <form onSubmit={submit} className="card">
         <label htmlFor="username">{register ? "Escolha seu username" : "Username"}</label>
