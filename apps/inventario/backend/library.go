@@ -37,7 +37,7 @@ type libraryResult struct {
 type libraryIndex map[string]Game
 
 func loadLibraryIndex(ctx context.Context, q querier, store string) (libraryIndex, error) {
-	rows, err := q.Query(ctx, `SELECT * FROM games WHERE store = $1`, store)
+	rows, err := q.Query(ctx, `SELECT * FROM games_view WHERE store = $1`, store)
 	if err != nil {
 		return nil, err
 	}

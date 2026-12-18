@@ -1,3 +1,6 @@
+-- a view depende de games: sai antes de qualquer migração e volta no fim
+DROP VIEW IF EXISTS games_view;
+
 CREATE TABLE IF NOT EXISTS accounts (
     id          BIGSERIAL PRIMARY KEY,
     name        TEXT NOT NULL UNIQUE,
@@ -75,22 +78,40 @@ ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog   BOOLEAN NOT NULL DEFAULT FA
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
--- nome e página do jogo ligado no IGDB (preenchidos pela API, não à mão)
-ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_name      TEXT;
-ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_url       TEXT;
+-- Cache dos jogos do IGDB: cada id é buscado no IGDB uma vez só e servido
+-- daqui (o backlog continua mostrando título, capa e ano se o IGDB cair).
+CREATE TABLE IF NOT EXISTS igdb_games (
+    id                BIGINT PRIMARY KEY,
+    name              TEXT NOT NULL,
+    url               TEXT,
+    cover_url         TEXT,
+    release_date      DATE,
+    platforms         TEXT[] NOT NULL DEFAULT '{}',
+    parent_id         BIGINT,               -- jogo principal de edições/versões
+    hours             NUMERIC(7,1),         -- tempo "normal" (ou do jogo principal)
+    hours_from_parent BOOLEAN NOT NULL DEFAULT FALSE,
+    fetched_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS igdb_games_name_idx ON igdb_games (lower(name));
 
--- trocar o igdb_id à mão (formulário, PATCH) apaga nome e página do jogo
--- antigo; o próximo sync de tempos preenche os do novo
-CREATE OR REPLACE FUNCTION games_igdb_changed() RETURNS trigger AS $$
-BEGIN
-    IF NEW.igdb_id IS DISTINCT FROM OLD.igdb_id AND NEW.igdb_url IS NOT DISTINCT FROM OLD.igdb_url THEN
-        NEW.igdb_name := NULL;
-        NEW.igdb_url := NULL;
-    END IF;
-    RETURN NEW;
-END $$ LANGUAGE plpgsql;
+-- versão anterior guardava esses dados direto em games
 DROP TRIGGER IF EXISTS games_igdb_changed ON games;
-CREATE TRIGGER games_igdb_changed BEFORE UPDATE ON games FOR EACH ROW EXECUTE FUNCTION games_igdb_changed();
+DROP FUNCTION IF EXISTS games_igdb_changed();
+ALTER TABLE games DROP COLUMN IF EXISTS igdb_name;
+ALTER TABLE games DROP COLUMN IF EXISTS igdb_url;
+ALTER TABLE games DROP COLUMN IF EXISTS release_date;
 
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);
+
+-- games_view: o jogo com os dados do IGDB ligado; é o que a API lê. Ela é
+-- apagada no começo deste arquivo e recriada aqui, porque "g.*" muda quando
+-- games ganha ou perde colunas.
+CREATE VIEW games_view AS
+SELECT g.*,
+       i.name         AS igdb_name,
+       i.url          AS igdb_url,
+       i.cover_url    AS igdb_cover_url,
+       i.release_date AS release_date
+FROM games g
+LEFT JOIN igdb_games i ON i.id = g.igdb_id;

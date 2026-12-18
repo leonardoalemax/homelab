@@ -146,17 +146,20 @@ type Game struct {
 	// TTBCheckedAt é escrito só pelo sync (fora de cols), para não repetir a
 	// busca de jogos que o IGDB não tem.
 	TTBCheckedAt *time.Time `json:"ttb_checked_at" db:"ttb_checked_at"`
-	// Nome e página do jogo ligado no IGDB, só leitura: vêm da ligação
-	// (POST /api/games/{id}/igdb) ou do sync de tempos.
-	IgdbName  *string   `json:"igdb_name" db:"igdb_name"`
-	IgdbURL   *string   `json:"igdb_url" db:"igdb_url"`
-	Accounts  []string  `json:"accounts" db:"accounts"`
-	Notes     string    `json:"notes" db:"notes"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	// Dados do jogo ligado no IGDB, só leitura: vêm do cache igdb_games pela
+	// view games_view (o backlog mostra estes no lugar do título e da capa da loja).
+	IgdbName     *string    `json:"igdb_name" db:"igdb_name"`
+	IgdbURL      *string    `json:"igdb_url" db:"igdb_url"`
+	IgdbCoverURL *string    `json:"igdb_cover_url" db:"igdb_cover_url"`
+	ReleaseDate  *time.Time `json:"release_date" db:"release_date"`
+	Accounts     []string   `json:"accounts" db:"accounts"`
+	Notes        string     `json:"notes" db:"notes"`
+	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
+func (Game) view() string  { return "games_view" }
 func (Game) cols() []string {
 	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes"}
 }
@@ -198,7 +201,8 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
 	b := &whereBuilder{}
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
-		b.add("title ILIKE '%' || %s || '%'", s)
+		// acha pelo título da loja ou pelo do IGDB
+		b.add("concat_ws(' ', title, igdb_name) ILIKE '%' || %s || '%'", s)
 	}
 	// arrays: basta ter algum dos valores pedidos
 	if v := values(q, "platform"); len(v) > 0 {
@@ -241,6 +245,7 @@ var gameSort = map[string]string{
 	"finished":  "finished",
 	"abandoned": "abandoned",
 	"backlog":   "backlog",
+	"release":   "release_date",
 	"updated":   "updated_at",
 	"created":   "created_at",
 }
@@ -253,7 +258,11 @@ func (Game) orderBy(r *http.Request) string {
 	}
 	expr, ok := gameSort[key]
 	if !ok {
-		expr, dir = gameSort["title"], "ASC"
+		key, expr, dir = "title", gameSort["title"], "ASC"
+	}
+	// o backlog mostra o título do IGDB quando há ligação: ordena por ele
+	if key == "title" && r.URL.Query().Get("backlog") == "true" {
+		expr = "lower(coalesce(igdb_name, title))"
 	}
 	// título e loja desempatam, para a ordem ser estável entre requisições
 	return expr + " " + dir + " NULLS LAST, lower(title), store, id"

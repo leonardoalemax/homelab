@@ -6,13 +6,15 @@ import { api, fmtHours, type Game } from "@/lib/api";
 type Result = {
   id: number;
   name: string;
-  url: string;
-  year?: number;
+  url: string | null;
   platforms: string[];
-  cover_url?: string;
-  hours: number;
-  hours_from_parent?: boolean;
+  cover_url: string | null;
+  hours: number | null;
+  hours_from_parent: boolean;
+  release_date: string | null;
 };
+
+type SearchReply = { results: Result[]; offline: boolean; error?: string };
 
 // título da loja → busca no IGDB (sem ™ nem sufixos de console/edição)
 const searchText = (t: string) =>
@@ -24,8 +26,9 @@ const searchText = (t: string) =>
 
 /** Modal que busca o jogo no IGDB e liga o escolhido ao jogo do inventário. */
 export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose: () => void; onLinked: (g: Game) => void }) {
-  const [q, setQ] = useState(searchText(game.title));
+  const [q, setQ] = useState(searchText(game.title).toLowerCase());
   const [results, setResults] = useState<Result[] | null>(null);
+  const [offline, setOffline] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,7 +38,9 @@ export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose
     setBusy("search");
     setError(null);
     try {
-      setResults(await api<Result[]>(`igdb/search?q=${encodeURIComponent(text.trim())}`));
+      const res = await api<SearchReply>(`igdb/search?q=${encodeURIComponent(text.trim())}`);
+      setResults(res.results);
+      setOffline(res.offline ? (res.error ?? "IGDB indisponível") : null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -100,6 +105,11 @@ export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose
         </form>
 
         {error ? <p className="error">{error}</p> : null}
+        {offline ? (
+          <p className="notice small" title={offline}>
+            O IGDB não respondeu: mostrando só os jogos que já estão no cache.
+          </p>
+        ) : null}
 
         <ul className="igdb-results">
           {results?.length === 0 ? <li className="muted">Nada encontrado. Tente outro título, ou cole o id do jogo (aparece na página dele no igdb.com).</li> : null}
@@ -111,7 +121,7 @@ export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose
                 <div className="igdb-info">
                   <div className="igdb-name">
                     {r.name}
-                    {r.year ? <span className="muted"> ({r.year})</span> : null}
+                    {r.release_date ? <span className="muted"> ({new Date(r.release_date).toLocaleDateString("pt-BR", { timeZone: "UTC" })})</span> : null}
                   </div>
                   <div className="muted small">{r.platforms.join(", ") || "sem plataforma"}</div>
                   <div className="small">

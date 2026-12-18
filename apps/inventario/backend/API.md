@@ -50,8 +50,14 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `backlog`       | bool       | no backlog (jogos que você pretende jogar); só eles entram nas estatísticas. Padrão `false` |
 | `igdb_id`       | number     | jogo no IGDB usado pelo sync de tempos; corrija aqui um casamento errado |
 | `ttb_checked_at`| data       | só leitura: quando o sync de tempos consultou este jogo |
-| `igdb_name`     | string     | só leitura: nome do jogo ligado no IGDB |
+| `igdb_name`     | string     | só leitura: nome do jogo ligado no IGDB (o backlog mostra este no lugar do título) |
 | `igdb_url`      | string     | só leitura: página do jogo ligado no IGDB |
+| `igdb_cover_url`| string     | só leitura: capa do jogo ligado no IGDB |
+| `release_date`  | data       | só leitura: primeiro lançamento segundo o IGDB |
+
+Os campos `igdb_*` e `release_date` vêm do cache `igdb_games`: cada jogo do IGDB é
+baixado uma vez só (pelo sync, pela busca ou pela ligação) e servido de lá, então
+continuam aparecendo se o IGDB cair.
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
 | `notes`         | string     | |
 
@@ -64,7 +70,7 @@ PS4 **ou** PS5; filtros diferentes se somam (E).
 
 Ordenação: `sort=<coluna>` crescente ou `sort=-<coluna>` decrescente, com
 `title` (padrão), `hours`, `platforms`, `modality`, `store`, `type`, `accounts`,
-`installed`, `finished`, `abandoned`, `backlog`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
+`installed`, `finished`, `abandoned`, `backlog`, `release`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
 
 ### accounts
 `name`*, `platform` (`Nintendo`, `PSN`), `email`, `notes`, `is_primary` (bool), `avatar_url`.
@@ -90,10 +96,11 @@ Filtro: `account`.
                        corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
                        não mexe em terminado/abandonado/backlog/horas e soma a conta à lista do jogo.
                        Com o IGDB configurado, dispara o sync de tempos em seguida
-    GET  /api/igdb/search?q=título   candidatos no IGDB (q só com dígitos busca pelo id): id, name, url, year,
-                       platforms, cover_url, hours (hours_from_parent = tempo do jogo principal)
-    PUT  /api/games/{id}/igdb   {"igdb_id": 1234} liga o jogo (grava nome/página e troca as horas pelas do IGDB,
-                       se ele tiver); {"igdb_id": null} desliga
+    GET  /api/igdb/search?q=título   candidatos no IGDB (q só com dígitos busca pelo id):
+                       {"results": [{id, name, url, cover_url, platforms, release_date, hours, hours_from_parent}],
+                        "offline": false}. Com o IGDB fora do ar, procura no cache e responde "offline": true
+    PUT  /api/games/{id}/igdb   {"igdb_id": 1234} liga o jogo (troca as horas pelas do IGDB, se ele tiver;
+                       usa o cache e só consulta o IGDB se o jogo não estiver lá); {"igdb_id": null} desliga
     POST /api/import/library   importa uma biblioteca já lida de uma loja (usado pela extensão do Chrome):
                        {"store": "PlayStation Store", "account": "leonardoalemax", "account_platform": "PSN",
                         "avatar_url": "...", "games": [{"title": "...", "platforms": ["PS5"],
@@ -102,10 +109,11 @@ Filtro: `account`.
                        normalizado na loja: sem ™, acento, caixa ou sufixos de edição) só ganha a conta, o console
                        e a capa se faltar. Com o IGDB configurado e jogos novos, dispara o sync de tempos
     POST /api/sync/ttb[?retry=true]   preenche hours_to_beat pelo IGDB (tempo "normal") nos jogos sem
-                       horas, exceto demos, e liga ao IGDB (pelo título) os que já têm horas mas não têm ligação.
+                       horas, exceto demos, e liga ao IGDB (pelo título) os que já têm horas mas não têm ligação; no fim
+                       baixa pro cache os jogos do IGDB ligados que ainda não estão lá.
                        Roda em segundo plano (202); nunca sobrescreve horas existentes.
                        retry=true reconsulta os que o IGDB não tinha
-    GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, linked, matched, not_found
+    GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, linked, cached, matched, not_found
 
 ## Exemplos
 

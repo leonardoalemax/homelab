@@ -62,7 +62,12 @@ func (c *igdbClient) auth(ctx context.Context) error {
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("twitch: %w", err)
+		// o erro traz a URL, que tem o client_secret: só a causa sai daqui
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
+		return fmt.Errorf("twitch não respondeu: %v", err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
@@ -123,9 +128,14 @@ type igdbGame struct {
 	} `json:"alternative_names"`
 }
 
+// searchQuery escapa o texto para o "search" do Apicalypse, sempre em
+// minúsculas: títulos de loja TODO EM CAIXA ALTA ("ALIENATION") acham menos.
+func searchQuery(text string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.ToLower(text))
+}
+
 func (c *igdbClient) search(ctx context.Context, title string) ([]igdbGame, error) {
-	q := fmt.Sprintf(`search "%s"; fields id,name,version_parent,parent_game,alternative_names.name; limit 10;`,
-		strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(title))
+	q := fmt.Sprintf(`search "%s"; fields id,name,version_parent,parent_game,alternative_names.name; limit 10;`, searchQuery(title))
 	var out []igdbGame
 	err := c.query(ctx, "games", q, &out)
 	return out, err
@@ -288,6 +298,7 @@ type ttbStatus struct {
 	Done       int        `json:"done"`
 	Updated    int        `json:"updated"`
 	Linked     int        `json:"linked"` // jogos que já tinham horas e foram ligados ao IGDB
+	Cached     int        `json:"cached"` // jogos do IGDB baixados pro cache (nome, capa, data...)
 	NotFound   []string   `json:"not_found"`
 	Matched    []ttbMatch `json:"matched"`
 	Error      string     `json:"error,omitempty"`
@@ -412,8 +423,14 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 		}
 		return c, nil
 	}
+	// no fim, baixa pro cache os jogos ligados que ainda não estão lá
+	fillCache := func() error {
+		n, err := s.ensureIGDBCache(ctx, client)
+		s.ttb.update(func(st *ttbStatus) { st.Cached += n })
+		return err
+	}
 	if len(games) == 0 {
-		return s.fillIGDBMeta(ctx, client)
+		return fillCache()
 	}
 	if _, err := client(); err != nil {
 		return err
@@ -438,10 +455,30 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 		s.ttb.update(func(st *ttbStatus) { st.Done = i + 1 })
 	}
 
-	// 2) tempos de todos os candidatos de uma vez
-	ttb, err := c.timeToBeat(ctx, allIDs)
+	// 2) tempos dos candidatos: do cache, e do IGDB só os que não estão lá
+	hoursOf := map[int64]float64{}
+	cached, err := s.cachedIGDB(ctx, allIDs)
 	if err != nil {
 		return err
+	}
+	var ask []int64
+	for _, id := range allIDs {
+		if r, ok := cached[id]; ok {
+			if r.Hours != nil {
+				hoursOf[id] = *r.Hours
+			}
+		} else {
+			ask = append(ask, id)
+		}
+	}
+	ttb, err := c.timeToBeat(ctx, ask)
+	if err != nil {
+		return err
+	}
+	for id, t := range ttb {
+		if h := t.hours(); h > 0 {
+			hoursOf[id] = h
+		}
 	}
 
 	// 3) grava: primeiro candidato com tempo; nunca sobrescreve horas existentes
@@ -461,7 +498,7 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 		}
 		var hit *ttbMatch
 		for _, id := range cands[i] {
-			if h := ttb[id].hours(); h > 0 {
+			if h := hoursOf[id]; h > 0 {
 				hit = &ttbMatch{ID: g.id, Title: g.title, IgdbID: id, Hours: h}
 				break
 			}
@@ -490,6 +527,5 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 			})
 		}
 	}
-	// nome e página do IGDB dos jogos ligados (inclusive os de agora)
-	return s.fillIGDBMeta(ctx, client)
+	return fillCache()
 }

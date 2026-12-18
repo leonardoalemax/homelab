@@ -238,3 +238,4 @@ input[type="checkbox"].abandon { accent-color: var(--bad); }
 .igdb-results img, .igdb-results .noimg { width: 45px; height: 60px; object-fit: cover; border-radius: 4px; flex: none; background: var(--panel); }
 .igdb-info { flex: 1; min-width: 0; }
 .igdb-name { font-weight: 600; }
+.nowrap { white-space: nowrap; }

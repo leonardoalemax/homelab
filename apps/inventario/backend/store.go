@@ -79,9 +79,40 @@ func createDatabase(ctx context.Context, dsn string) error {
 	return err
 }
 
+// viewed: entidades lidas de uma view (ex.: jogo + dados do IGDB) e gravadas
+// na tabela. Depois de gravar, relê pela view para devolver tudo.
+type viewed interface {
+	view() string
+}
+
 func selectSQL[T any, P ptr[T]]() string {
 	var p P = new(T)
+	if v, ok := any(p).(viewed); ok {
+		return "SELECT * FROM " + v.view()
+	}
 	return "SELECT * FROM " + p.table()
+}
+
+// writeReturning roda um INSERT/UPDATE e devolve o registro gravado.
+func writeReturning[T any, P ptr[T]](ctx context.Context, q querier, sql string, args ...any) (T, error) {
+	var p P = new(T)
+	if _, ok := any(p).(viewed); !ok {
+		return one[T](ctx, q, sql+" RETURNING *", args...)
+	}
+	rows, err := q.Query(ctx, sql+" RETURNING id", args...)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	id, err := pgx.CollectOneRow(rows, pgx.RowTo[int64])
+	if err != nil {
+		var zero T
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = errNotFound
+		}
+		return zero, err
+	}
+	return get[T, P](ctx, q, id)
 }
 
 func list[T any, P ptr[T]](ctx context.Context, q querier, r *http.Request) ([]T, error) {
@@ -140,9 +171,9 @@ func insert[T any, P ptr[T]](ctx context.Context, q querier, p P) (T, error) {
 	for i := range cols {
 		ph[i] = fmt.Sprintf("$%d", i+1)
 	}
-	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) RETURNING *",
+	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
 		p.table(), strings.Join(cols, ", "), strings.Join(ph, ", "))
-	return one[T](ctx, q, sql, p.vals()...)
+	return writeReturning[T, P](ctx, q, sql, p.vals()...)
 }
 
 func update[T any, P ptr[T]](ctx context.Context, q querier, id int64, p P) (T, error) {
@@ -157,9 +188,9 @@ func update[T any, P ptr[T]](ctx context.Context, q querier, id int64, p P) (T, 
 		set[i] = fmt.Sprintf("%s = $%d", c, i+1)
 	}
 	args := append(p.vals(), id)
-	sql := fmt.Sprintf("UPDATE %s SET %s, updated_at = now() WHERE id = $%d RETURNING *",
+	sql := fmt.Sprintf("UPDATE %s SET %s, updated_at = now() WHERE id = $%d",
 		p.table(), strings.Join(set, ", "), len(args))
-	return one[T](ctx, q, sql, args...)
+	return writeReturning[T, P](ctx, q, sql, args...)
 }
 
 // patch aplica um JSON parcial sobre o registro atual: campos ausentes ficam como estão.

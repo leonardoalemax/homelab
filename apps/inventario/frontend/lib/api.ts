@@ -14,6 +14,8 @@ export type Game = {
   igdb_id: number | null;
   igdb_name: string | null;
   igdb_url: string | null;
+  igdb_cover_url: string | null;
+  release_date: string | null;
   accounts: string[];
   notes: string;
   updated_at: string;

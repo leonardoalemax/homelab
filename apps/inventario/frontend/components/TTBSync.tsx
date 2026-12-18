@@ -10,6 +10,7 @@ type Status = {
   done: number;
   updated: number;
   linked?: number;
+  cached?: number;
   not_found: string[];
   matched: { id: number; title: string; igdb_id: number; hours: number }[];
   error?: string;
@@ -87,7 +88,7 @@ export function useTTBSync(onFinished: () => void, enabled: boolean) {
       {error ? <p className="error ttb-msg">{error}</p> : null}
       {running ? (
         <div className="ttb-msg notice">
-          Consultando o IGDB: {status!.done} de {status!.total} jogos sem tempo…
+          Consultando o IGDB: {status!.done} de {status!.total} jogos…
           <div className="progress">
             <div style={{ width: `${status!.total ? (status!.done / status!.total) * 100 : 0}%` }} />
           </div>
@@ -97,12 +98,13 @@ export function useTTBSync(onFinished: () => void, enabled: boolean) {
         <div className={`ttb-msg ${status.error ? "error" : "notice"}`}>
           {status.error ? (
             <>Sync do IGDB parou: {status.error}</>
-          ) : status.total === 0 ? (
-            <>Nenhum jogo pendente: todos já estão ligados ao IGDB ou já foram consultados.</>
+          ) : status.total === 0 && !status.cached ? (
+            <>IGDB: nada pendente, todos já estão ligados ou já foram consultados.</>
           ) : (
             <>
               IGDB: {status.updated} {status.updated === 1 ? "jogo ganhou" : "jogos ganharam"} tempo pra terminar
-              {status.linked ? `, ${status.linked} que já tinham tempo foram ligados ao IGDB` : ""}
+              {status.linked ? `, ${status.linked} ${status.linked === 1 ? "jogo que já tinha tempo foi ligado" : "que já tinham tempo foram ligados"}` : ""}
+              {status.cached ? `, ${status.cached} ${status.cached === 1 ? "jogo do IGDB baixado" : "jogos do IGDB baixados"} pro cache (título, capa e data)` : ""}
               {status.not_found.length ? `, ${status.not_found.length} sem dado no IGDB` : ""}.
             </>
           )}{" "}
@@ -147,5 +149,5 @@ export function useTTBSync(onFinished: () => void, enabled: boolean) {
     </>
   );
 
-  return { button, panel, watch };
+  return { button, panel, watch, start, running: Boolean(running), status };
 }
