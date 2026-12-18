@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Inventário — configuração</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #14161b; color: #e6e8ee; margin: 0; padding: 18px; min-width: 360px; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; margin: 10px 0 4px; color: #9aa3b2; font-size: 12px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 6px; border: 1px solid #2c313c; background: #1c1f26; color: inherit; }
+  button { margin-top: 14px; padding: 8px 14px; border-radius: 6px; border: 0; background: #4f7cff; color: #fff; cursor: pointer; }
+  #msg { margin-top: 12px; font-size: 13px; }
+  .ok { color: #5fd38d; } .err { color: #ff7a7a; }
+  p { color: #9aa3b2; font-size: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>Inventário de jogos</h1>
+  <form id="f">
+    <label for="apiUrl">URL da API</label>
+    <input id="apiUrl" placeholder="https://inventario-api.alemax.dev.br" required>
+    <label for="apiKey">Chave (INVENTARIO_API_KEY)</label>
+    <input id="apiKey" type="password" required>
+    <button type="submit">Salvar e testar</button>
+  </form>
+  <div id="msg"></div>
+  <p>Depois abra <b>library.playstation.com</b> (aba Purchased) ou o <b>histórico de compras do eShop</b> em ec.nintendo.com: a janela de sync aparece no canto da página.</p>
+  <script src="options.js"></script>
+</body>
+</html>

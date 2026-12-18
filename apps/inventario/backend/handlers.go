@@ -32,6 +32,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/meta", s.meta)
 	mux.HandleFunc("POST /api/import", s.importAll)
 	mux.HandleFunc("POST /api/import/steam", s.importSteam)
+	mux.HandleFunc("POST /api/import/library", s.importLibrary)
 	mux.HandleFunc("GET /api/sync/ttb", s.ttbStatus)
 	mux.HandleFunc("POST /api/sync/ttb", s.ttbStart)
 	resource[Game](mux, s, "games")

@@ -47,7 +47,7 @@ Arquivo de referência: [`.env.example`](.env.example)
 <<<<<<< HEAD
     ├── tga/                    # Bolão do The Game Awards (web = Next.js, bff = Go; ver apps/tga/README.md)
 =======
-    ├── inventario/             # App próprio: backend/ (Go), frontend/ (Next.js), seed/ (fora do git)
+    ├── inventario/             # App próprio: backend/ (Go), frontend/ (Next.js), extension/ (Chrome: sync PSN/Nintendo), seed/ (fora do git)
 >>>>>>> 237cb03 (feat: add inventario app (Go API + Next.js) replacing the games spreadsheet)
     └── remotes/                # Apps externos clonados via sync.sh
         ├── remotes.conf        # Lista de repos git a clonar

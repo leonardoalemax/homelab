@@ -182,8 +182,12 @@ func (s *server) importSteam(w http.ResponseWriter, r *http.Request) {
 			if _, _, err := upsert[Account](r.Context(), tx, acc); err != nil {
 				return fmt.Errorf("conta %s: %w", f.player.Name, err)
 			}
+			idx, err := loadLibraryIndex(r.Context(), tx, steamStore)
+			if err != nil {
+				return err
+			}
 			for _, g := range f.games {
-				created, err := upsertSteamGame(r.Context(), tx, f.player.Name, g)
+				created, err := upsertLibraryGame(r.Context(), tx, idx, steamStore, f.player.Name, g.library())
 				if err != nil {
 					return fmt.Errorf("%s: %w", g.Name, err)
 				}
@@ -204,32 +208,15 @@ func (s *server) importSteam(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"accounts": results, "ttb_sync_started": ttbStarted}, err)
 }
 
-func upsertSteamGame(ctx context.Context, tx pgx.Tx, account string, g steamGame) (bool, error) {
+func (g steamGame) library() libraryGame {
 	title := strings.TrimSpace(g.Name)
 	if title == "" {
 		title = fmt.Sprintf("Steam app %d", g.AppID)
 	}
-	fields := map[string]any{"title": title, "store": steamStore}
-
-	existing, err := getByKey[Game](ctx, tx, &Game{Title: title, Store: steamStore})
-	switch {
-	case errors.Is(err, errNotFound):
-		fields["type"] = "Digital"
-		fields["modality"] = "Licença"
-		fields["platforms"] = []string{steamPlatform}
-		fields["accounts"] = []string{account}
-		fields["cover_url"] = fmt.Sprintf("https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg", g.AppID)
-	case err != nil:
-		return false, err
-	default:
-		// soma a conta e o console sem perder o que já estava lá
-		fields["accounts"] = cleanList(append(existing.Accounts, account))
-		fields["platforms"] = cleanList(append(existing.Platforms, steamPlatform))
-		if existing.CoverURL == nil {
-			fields["cover_url"] = fmt.Sprintf("https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg", g.AppID)
-		}
+	return libraryGame{
+		Title:     title,
+		Platforms: []string{steamPlatform},
+		Modality:  "Licença",
+		CoverURL:  fmt.Sprintf("https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg", g.AppID),
 	}
-	raw, _ := json.Marshal(fields)
-	_, created, err := upsert[Game](ctx, tx, raw)
-	return created, err
 }

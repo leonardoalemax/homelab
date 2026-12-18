@@ -1,0 +1,156 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Importação genérica de biblioteca (usada pela extensão do Chrome para PSN e
+// Nintendo, e pela Steam). Jogos novos entram com a conta, o console, a
+// modalidade e a capa informados; jogos que já existem (mesmo título
+// normalizado na mesma loja) só ganham a conta e o console na lista e a capa
+// se não tiverem. Terminado/abandonado/horas/observação nunca são tocados.
+
+type libraryGame struct {
+	Title     string   `json:"title"`
+	Platforms []string `json:"platforms"`
+	Modality  string   `json:"modality"`
+	CoverURL  string   `json:"cover_url"`
+}
+
+type libraryResult struct {
+	Account string   `json:"account"`
+	Store   string   `json:"store"`
+	Games   int      `json:"games"`
+	Created []string `json:"created"`
+	Updated int      `json:"updated"`
+}
+
+// libraryIndex casa títulos da loja com os já cadastrados, ignorando caixa,
+// acento, ™ e pontuação.
+type libraryIndex map[string]Game
+
+func loadLibraryIndex(ctx context.Context, q querier, store string) (libraryIndex, error) {
+	rows, err := q.Query(ctx, `SELECT * FROM games WHERE store = $1`, store)
+	if err != nil {
+		return nil, err
+	}
+	games, err := pgx.CollectRows(rows, pgx.RowToStructByName[Game])
+	if err != nil {
+		return nil, err
+	}
+	idx := libraryIndex{}
+	for _, g := range games {
+		idx[normTitle(g.Title)] = g
+	}
+	return idx, nil
+}
+
+func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, account string, g libraryGame) (bool, error) {
+	title := strings.TrimSpace(strings.Join(strings.Fields(g.Title), " "))
+	if title == "" {
+		return false, errors.New("título vazio")
+	}
+	platforms := cleanList(g.Platforms)
+	fields := map[string]any{"store": store}
+
+	if existing, ok := idx[normTitle(title)]; ok {
+		fields["title"] = existing.Title // mantém a grafia já cadastrada
+		fields["accounts"] = cleanList(append(existing.Accounts, account))
+		fields["platforms"] = cleanList(append(existing.Platforms, platforms...))
+		if existing.CoverURL == nil && g.CoverURL != "" {
+			fields["cover_url"] = g.CoverURL
+		}
+	} else {
+		fields["title"] = title
+		fields["type"] = "Digital"
+		fields["modality"] = cmp(g.Modality, "Licença")
+		fields["platforms"] = platforms
+		fields["accounts"] = []string{account}
+		if g.CoverURL != "" {
+			fields["cover_url"] = g.CoverURL
+		}
+	}
+	raw, _ := json.Marshal(fields)
+	saved, created, err := upsert[Game](ctx, tx, raw)
+	if err == nil {
+		idx[normTitle(saved.Title)] = saved // a mesma biblioteca pode repetir o jogo (PS4 e PS5)
+	}
+	return created, err
+}
+
+func cmp(v, def string) string {
+	if strings.TrimSpace(v) == "" {
+		return def
+	}
+	return v
+}
+
+// POST /api/import/library
+//
+//	{"store": "PlayStation Store", "account": "leonardoalemax",
+//	 "account_platform": "PSN", "avatar_url": "...",
+//	 "games": [{"title": "...", "platforms": ["PS5"], "modality": "Demo", "cover_url": "..."}]}
+func (s *server) importLibrary(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Store           string        `json:"store"`
+		Account         string        `json:"account"`
+		AccountPlatform string        `json:"account_platform"`
+		AvatarURL       string        `json:"avatar_url"`
+		Games           []libraryGame `json:"games"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Store, body.Account = strings.TrimSpace(body.Store), strings.TrimSpace(body.Account)
+	if body.Store == "" || body.Account == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "store e account são obrigatórios"})
+		return
+	}
+	res, err := s.importLibraryTx(r.Context(), body.Store, body.Account, body.AccountPlatform, body.AvatarURL, body.Games)
+	ttbStarted := false
+	if err == nil && len(res.Created) > 0 && igdbConfigured() {
+		ttbStarted = s.startTTBSync(false)
+	}
+	reply(w, map[string]any{"result": res, "ttb_sync_started": ttbStarted}, err)
+}
+
+func (s *server) importLibraryTx(ctx context.Context, store, account, accountPlatform, avatar string, games []libraryGame) (libraryResult, error) {
+	res := libraryResult{Account: account, Store: store, Games: len(games), Created: []string{}}
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		acc := map[string]any{"name": account}
+		if accountPlatform != "" {
+			acc["platform"] = accountPlatform
+		}
+		if avatar != "" {
+			acc["avatar_url"] = avatar
+		}
+		raw, _ := json.Marshal(acc)
+		if _, _, err := upsert[Account](ctx, tx, raw); err != nil {
+			return fmt.Errorf("conta %s: %w", account, err)
+		}
+		idx, err := loadLibraryIndex(ctx, tx, store)
+		if err != nil {
+			return err
+		}
+		for _, g := range games {
+			created, err := upsertLibraryGame(ctx, tx, idx, store, account, g)
+			if err != nil {
+				return fmt.Errorf("%s: %w", g.Title, err)
+			}
+			if created {
+				res.Created = append(res.Created, strings.TrimSpace(g.Title))
+			} else {
+				res.Updated++
+			}
+		}
+		return nil
+	})
+	return res, err
+}

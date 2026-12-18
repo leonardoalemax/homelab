@@ -87,6 +87,13 @@ Filtro: `account`.
                        corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
                        não mexe em terminado/abandonado/escondido/horas e soma a conta à lista do jogo.
                        Com o IGDB configurado, dispara o sync de tempos em seguida
+    POST /api/import/library   importa uma biblioteca já lida de uma loja (usado pela extensão do Chrome):
+                       {"store": "PlayStation Store", "account": "leonardoalemax", "account_platform": "PSN",
+                        "avatar_url": "...", "games": [{"title": "...", "platforms": ["PS5"],
+                        "modality": "Demo", "cover_url": "..."}]}
+                       cria a conta se não existir; jogo novo entra com esses dados; jogo existente (mesmo título
+                       normalizado na loja: sem ™, acento, caixa ou sufixos de edição) só ganha a conta, o console
+                       e a capa se faltar. Com o IGDB configurado e jogos novos, dispara o sync de tempos
     POST /api/sync/ttb[?retry=true]   preenche hours_to_beat pelo IGDB (tempo "normal") nos jogos sem
                        horas, exceto demos. Roda em segundo plano (202); nunca sobrescreve horas existentes.
                        retry=true reconsulta os que o IGDB não tinha

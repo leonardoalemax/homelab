@@ -46,6 +46,13 @@ Pode rodar quantas vezes quiser: só cria os jogos novos e atualiza conta/consol
 sem mexer no que você marcou. A Steam não informa tempo pra terminar (fica vazio),
 e jogos free to play que você só jogou não entram.
 
+## PSN e Nintendo (extensão do Chrome)
+
+A pasta [`extension/`](extension/README.md) tem uma extensão que abre uma janela
+na Game Library da PSN e no histórico de compras do eShop, lê a biblioteca da
+conta logada e sincroniza pelo `POST /api/import/library`. Instalação e uso no
+README dela.
+
 ## Tempo pra terminar (IGDB)
 
 O botão "Buscar tempos (IGDB)" na lista de jogos (ou `make inventario-ttb`)
