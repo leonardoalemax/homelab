@@ -95,6 +95,19 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .m-demo { color: var(--muted); }
 .m-free-to-play { color: var(--warn); }
 
+/* avatares de conta */
+.avatars { display: flex; gap: 4px; }
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  display: inline-grid; place-items: center; overflow: hidden;
+  background: var(--panel-2); border: 2px solid var(--line);
+  font-size: 10px; font-weight: 700; color: var(--muted);
+}
+.avatar:hover { text-decoration: none; border-color: var(--text); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.psn { border-color: var(--ps); }
+.avatar.nintendo { border-color: var(--nin); }
+
 /* filtros */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .filters input[type="search"] { flex: 1 1 220px; }

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { fmtHours, patch, type Game } from "@/lib/api";
+import { fmtHours, patch, type Account, type Game } from "@/lib/api";
 import { useFetch, useMeta } from "@/lib/hooks";
+import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
 
 const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "sort"] as const;
@@ -27,6 +28,8 @@ export function GamesList() {
   }, [params]);
 
   const { data: games, setData, error, loading } = useFetch<Game[]>(`games${query ? `?${query}` : ""}`);
+  const accounts = useFetch<Account[]>("accounts").data;
+  const accountByName = useMemo(() => new Map((accounts ?? []).map((a) => [a.name, a])), [accounts]);
 
   useEffect(() => {
     const saved = localStorage.getItem("games-view");
@@ -176,7 +179,13 @@ export function GamesList() {
                 <td>
                   <input type="checkbox" checked={g.finished} onChange={() => toggle(g, "finished")} aria-label="Terminado" />
                 </td>
-                <td className="small">{g.accounts.join(", ")}</td>
+                <td>
+                  <div className="avatars">
+                    {g.accounts.map((name) => (
+                      <AccountAvatar key={name} name={name} account={accountByName.get(name)} href={`/jogos?account=${encodeURIComponent(name)}`} />
+                    ))}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

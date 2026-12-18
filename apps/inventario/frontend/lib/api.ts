@@ -72,7 +72,9 @@ export type Meta = Record<string, string[]>;
 export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/${path}`, {
+  // URL absoluta pela origin: se a página foi aberta como usuario:senha@host, um
+  // fetch relativo herdaria as credenciais da URL e o navegador recusaria.
+  const res = await fetch(`${window.location.origin}/api/${path}`, {
     ...init,
     headers: { "content-type": "application/json", ...init?.headers },
     cache: "no-store",
