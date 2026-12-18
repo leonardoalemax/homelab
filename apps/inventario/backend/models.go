@@ -137,8 +137,9 @@ type Game struct {
 	Installed   bool     `json:"installed" db:"installed"`
 	Finished    bool     `json:"finished" db:"finished"`
 	Abandoned   bool     `json:"abandoned" db:"abandoned"`
-	// Hidden tira o jogo da listagem padrão e das estatísticas.
-	Hidden bool `json:"hidden" db:"hidden"`
+	// Backlog marca os jogos que você pretende jogar: só eles entram na lista
+	// do backlog e nas estatísticas. A coleção mostra todos.
+	Backlog bool `json:"backlog" db:"backlog"`
 	// IgdbID é o jogo do IGDB usado no sync de tempo pra terminar. Preencher à
 	// mão corrige um casamento errado pelo título.
 	IgdbID *int64 `json:"igdb_id" db:"igdb_id"`
@@ -153,10 +154,10 @@ type Game struct {
 
 func (Game) table() string { return "games" }
 func (Game) cols() []string {
-	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "hidden", "igdb_id", "accounts", "notes"}
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes"}
 }
 func (g *Game) vals() []any {
-	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Hidden, g.IgdbID, g.Accounts, g.Notes}
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes}
 }
 func (Game) keyCols() []string { return []string{"title", "store"} }
 func (g *Game) keyVals() []any { return []any{g.Title, g.Store} }
@@ -187,7 +188,7 @@ func (g *Game) validate() error {
 //
 //	q=texto  platform=PS4&platform=PS5  store=...  modality=Licença  type=...
 //	account=...  finished=true|false  installed=true|false  abandoned=true|false
-//	hidden=true (só escondidos) | hidden=all (todos); sem o parâmetro, só os visíveis
+//	backlog=true (só o backlog) | backlog=false (só os fora dele); sem o parâmetro, a coleção toda
 func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
 	b := &whereBuilder{}
@@ -206,14 +207,10 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 			b.add(col+" = ANY(%s)", v)
 		}
 	}
-	for _, col := range []string{"finished", "installed", "abandoned"} {
+	for _, col := range []string{"finished", "installed", "abandoned", "backlog"} {
 		if v, err := strconv.ParseBool(q.Get(col)); err == nil {
 			b.add(col+" = %s", v)
 		}
-	}
-	if h := q.Get("hidden"); h != "all" {
-		v, _ := strconv.ParseBool(h) // vazio ou inválido = false
-		b.add("hidden = %s", v)
 	}
 	return b.where, b.args
 }
@@ -231,6 +228,7 @@ var gameSort = map[string]string{
 	"installed": "installed",
 	"finished":  "finished",
 	"abandoned": "abandoned",
+	"backlog":   "backlog",
 	"updated":   "updated_at",
 	"created":   "created_at",
 }

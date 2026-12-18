@@ -28,7 +28,7 @@ export const FIELDS: Record<Resource, Field[]> = {
     { name: "installed", label: "Instalado", kind: "bool" },
     { name: "finished", label: "Terminado", kind: "bool" },
     { name: "abandoned", label: "Abandonado", kind: "bool" },
-    { name: "hidden", label: "Escondido (fora da lista e do dashboard)", kind: "bool" },
+    { name: "backlog", label: "No backlog (entra no dashboard)", kind: "bool" },
     { name: "cover_url", label: "URL da capa", kind: "url", wide: true },
     {
       name: "igdb_id",

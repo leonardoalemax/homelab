@@ -5,18 +5,20 @@ import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { api, remove, save, type Resource } from "@/lib/api";
 import { emptyRecord, FIELDS, LABELS, type Field } from "@/lib/fields";
 import { useMeta } from "@/lib/hooks";
-import { listHref } from "@/lib/listQuery";
+import { gamesListPath, listHref } from "@/lib/listQuery";
 import { Img } from "./Img";
 
 type Rec = Record<string, unknown>;
 
 /** Formulário de criação/edição. id = "novo" cria um registro. */
-export function EntityForm({ resource, id }: { resource: Resource; id: string }) {
+export function EntityForm({ resource, id, defaults }: { resource: Resource; id: string; defaults?: Rec }) {
   const router = useRouter();
   const meta = useMeta();
   const isNew = id === "novo";
   const labels = LABELS[resource];
-  const [rec, setRec] = useState<Rec | null>(isNew ? emptyRecord(resource) : null);
+  // jogos têm duas listas (coleção e backlog): volta para a que estava aberta
+  const listPath = resource === "games" ? gamesListPath() : labels.path;
+  const [rec, setRec] = useState<Rec | null>(isNew ? { ...emptyRecord(resource), ...defaults } : null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -35,7 +37,7 @@ export function EntityForm({ resource, id }: { resource: Resource; id: string })
     setError(null);
     try {
       await save(resource, isNew ? null : Number(id), rec);
-      router.push(listHref(labels.path));
+      router.push(listHref(listPath));
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -47,7 +49,7 @@ export function EntityForm({ resource, id }: { resource: Resource; id: string })
     if (!confirm(`Excluir "${String(rec!.title ?? rec!.name ?? rec!.service)}"? Não dá pra desfazer.`)) return;
     try {
       await remove(resource, Number(id));
-      router.push(listHref(labels.path));
+      router.push(listHref(listPath));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -72,7 +74,7 @@ export function EntityForm({ resource, id }: { resource: Resource; id: string })
         <button type="submit" className="btn primary" disabled={saving}>
           {saving ? "Salvando…" : "Salvar"}
         </button>
-        <button type="button" className="btn" onClick={() => router.push(listHref(labels.path))}>
+        <button type="button" className="btn" onClick={() => router.push(listHref(listPath))}>
           Cancelar
         </button>
         {!isNew ? (

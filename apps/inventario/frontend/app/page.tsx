@@ -14,7 +14,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <h1>Dashboard da coleção</h1>
+      <h1>Dashboard do backlog</h1>
 
       <section className="cards">
         <Card label="Total de jogos (só licença)" value={s.total.games} />
@@ -25,21 +25,25 @@ export default function Dashboard() {
         <Card label="Horas pra terminar os que faltam" value={fmtHours(s.total.hours_remaining)} />
         <Card label="Jogos que faltam sem tempo informado" value={s.total.remaining_without_hours} />
       </section>
-      {s.hidden ? (
-        <p className="muted small">
-          {s.hidden} {s.hidden === 1 ? "jogo escondido não entra" : "jogos escondidos não entram"} nestas contas ·{" "}
-          <Link href="/jogos?hidden=true">ver escondidos</Link>
-        </p>
-      ) : null}
+      <p className="muted small">
+        Contas só com os jogos do backlog.
+        {s.not_in_backlog ? (
+          <>
+            {" "}
+            {s.not_in_backlog} de {s.collection} {s.collection === 1 ? "jogo" : "jogos"} da coleção {s.not_in_backlog === 1 ? "está" : "estão"} fora dele ·{" "}
+            <Link href="/jogos?backlog=false">ver na coleção</Link>
+          </>
+        ) : null}
+      </p>
 
       <StatTable
         title="Por plataforma (só licença)"
         note="Jogos que rodam em mais de um console contam em cada um deles. Free to play e demos ficam de fora. Abandonados não contam em “Faltam” nem nas horas."
         rows={s.by_platform}
-        link={(r) => `/jogos?platform=${encodeURIComponent(r.label)}&modality=Licença`}
+        link={(r) => `/backlog?platform=${encodeURIComponent(r.label)}&modality=Licença`}
       />
-      <StatTable title="Por tipo de licença" rows={s.by_modality} link={(r) => `/jogos?modality=${encodeURIComponent(r.label)}`} />
-      <StatTable title="Por conta (só licença)" rows={s.by_account} link={(r) => `/jogos?account=${encodeURIComponent(r.label)}&modality=Licença`} />
+      <StatTable title="Por tipo de licença" rows={s.by_modality} link={(r) => `/backlog?modality=${encodeURIComponent(r.label)}`} />
+      <StatTable title="Por conta (só licença)" rows={s.by_account} link={(r) => `/backlog?account=${encodeURIComponent(r.label)}&modality=Licença`} />
 
       <h2>Assinaturas</h2>
       <table className="table">

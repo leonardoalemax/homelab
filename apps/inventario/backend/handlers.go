@@ -250,10 +250,10 @@ const statCols = `
 
 // stats reproduz a aba "dashboard" da planilha. Totais e plataformas contam só
 // "Licença" (free to play e demos ficam de fora); jogo em mais de um console
-// conta em cada um. Jogos escondidos ficam fora de tudo.
+// conta em cada um. Só entram os jogos do backlog.
 func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	total, err := one[statRow](ctx, s.db, "SELECT 'Licença' AS label,"+statCols+" FROM games WHERE NOT hidden AND modality = 'Licença'")
+	total, err := one[statRow](ctx, s.db, "SELECT 'Licença' AS label,"+statCols+" FROM games WHERE backlog AND modality = 'Licença'")
 	if err != nil {
 		reply(w, nil, err)
 		return
@@ -271,12 +271,12 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		out, err = pgx.CollectRows(rows, pgx.RowToStructByName[statRow])
 		return out
 	}
-	byPlatform := collect("SELECT p AS label," + statCols + " FROM games, unnest(platforms) p WHERE NOT hidden AND modality = 'Licença' GROUP BY p ORDER BY p")
-	byModality := collect("SELECT modality AS label," + statCols + " FROM games WHERE NOT hidden GROUP BY modality ORDER BY count(*) DESC")
-	byAccount := collect("SELECT a AS label," + statCols + " FROM games, unnest(accounts) a WHERE NOT hidden AND modality = 'Licença' GROUP BY a ORDER BY a")
-	var hidden int
+	byPlatform := collect("SELECT p AS label," + statCols + " FROM games, unnest(platforms) p WHERE backlog AND modality = 'Licença' GROUP BY p ORDER BY p")
+	byModality := collect("SELECT modality AS label," + statCols + " FROM games WHERE backlog GROUP BY modality ORDER BY count(*) DESC")
+	byAccount := collect("SELECT a AS label," + statCols + " FROM games, unnest(accounts) a WHERE backlog AND modality = 'Licença' GROUP BY a ORDER BY a")
+	var collection, outside int
 	if err == nil {
-		err = s.db.QueryRow(ctx, "SELECT count(*) FROM games WHERE hidden").Scan(&hidden)
+		err = s.db.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE NOT backlog) FROM games").Scan(&collection, &outside)
 	}
 	if err != nil {
 		reply(w, nil, err)
@@ -287,12 +287,13 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		pct = float64(total.Finished) / float64(total.Games) * 100
 	}
 	reply(w, map[string]any{
-		"total":        total,
-		"finished_pct": pct,
-		"by_platform":  byPlatform,
-		"by_modality":  byModality,
-		"by_account":   byAccount,
-		"hidden":       hidden,
+		"total":          total,
+		"finished_pct":   pct,
+		"by_platform":    byPlatform,
+		"by_modality":    byModality,
+		"by_account":     byAccount,
+		"collection":     collection,
+		"not_in_backlog": outside,
 	}, nil)
 }
 

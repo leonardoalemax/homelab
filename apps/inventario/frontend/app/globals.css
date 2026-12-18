@@ -146,7 +146,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .multi-opt:hover { background: var(--panel); }
 .multi-clear { display: block; margin: 4px 8px 2px; font-size: 12px; }
 
-/* abandonado / esconder */
+/* abandonado / backlog */
 .games tr.abandoned td:nth-child(2) a { color: var(--muted); text-decoration: line-through; }
 input[type="checkbox"].abandon { accent-color: var(--bad); }
 .tile.abandoned img { filter: grayscale(1); opacity: .6; }

@@ -60,7 +60,18 @@ CREATE TABLE IF NOT EXISTS games (
 
 -- adicionadas depois da primeira versão (o schema roda a cada subida)
 ALTER TABLE games ADD COLUMN IF NOT EXISTS abandoned BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE games ADD COLUMN IF NOT EXISTS hidden    BOOLEAN NOT NULL DEFAULT FALSE;
+-- backlog: os jogos que você pretende jogar. Substituiu "hidden" (escondido):
+-- quem não estava escondido entra no backlog, uma vez só.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'games' AND column_name = 'hidden') THEN
+        ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog BOOLEAN NOT NULL DEFAULT FALSE;
+        UPDATE games SET backlog = NOT hidden;
+        ALTER TABLE games DROP COLUMN hidden;
+    END IF;
+END $$;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog   BOOLEAN NOT NULL DEFAULT FALSE;
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;

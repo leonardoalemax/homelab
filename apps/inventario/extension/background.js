@@ -30,7 +30,7 @@ const handlers = {
     return { configured: Boolean(apiUrl && apiKey), apiUrl };
   },
   accounts: () => call("accounts"),
-  games: ({ store }) => call(`games?hidden=all&store=${encodeURIComponent(store)}`),
+  games: ({ store }) => call(`games?store=${encodeURIComponent(store)}`),
   import: ({ payload }) => call("import/library", { method: "POST", body: JSON.stringify(payload) }),
   ttb: () => call("sync/ttb"),
   async openOptions() {

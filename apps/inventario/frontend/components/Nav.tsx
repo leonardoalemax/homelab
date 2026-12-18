@@ -6,7 +6,8 @@ import { listHref } from "@/lib/listQuery";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
-  { href: "/jogos", label: "Jogos" },
+  { href: "/backlog", label: "Backlog" },
+  { href: "/jogos", label: "Coleção" },
   { href: "/contas", label: "Contas" },
   { href: "/consoles", label: "Consoles" },
   { href: "/assinaturas", label: "Assinaturas" },

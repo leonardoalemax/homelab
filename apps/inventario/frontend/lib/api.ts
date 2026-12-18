@@ -10,7 +10,7 @@ export type Game = {
   installed: boolean;
   finished: boolean;
   abandoned: boolean;
-  hidden: boolean;
+  backlog: boolean;
   igdb_id: number | null;
   accounts: string[];
   notes: string;
@@ -69,8 +69,10 @@ export type Stats = {
   by_platform: StatRow[];
   by_modality: StatRow[];
   by_account: StatRow[];
-  /** jogos escondidos (fora de todas as contas acima) */
-  hidden: number;
+  /** tamanho da coleção inteira */
+  collection: number;
+  /** jogos da coleção fora do backlog (fora de todas as contas acima) */
+  not_in_backlog: number;
 };
 
 export type Meta = Record<string, string[]>;

@@ -22,7 +22,7 @@ import (
 //
 // Cada conta vira um registro em accounts (plataforma "Steam", com avatar) e
 // cada jogo vira um upsert em games com store "Steam" e console "PC". Campos
-// que você edita à mão (terminado, abandonado, escondido, horas, notas...) não
+// que você edita à mão (terminado, abandonado, backlog, horas, notas...) não
 // são tocados; a lista de contas do jogo é somada, não substituída.
 
 const (

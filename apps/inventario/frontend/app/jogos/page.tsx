@@ -4,7 +4,7 @@ import { GamesList } from "@/components/GamesList";
 export default function JogosPage() {
   return (
     <Suspense>
-      <GamesList />
+      <GamesList mode="colecao" />
     </Suspense>
   );
 }

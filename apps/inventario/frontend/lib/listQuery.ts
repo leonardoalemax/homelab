@@ -19,3 +19,21 @@ export function listHref(path: string) {
     return path;
   }
 }
+
+// Coleção e backlog dividem o formulário de jogo (/jogos/[id]): ele volta
+// para a última das duas que foi aberta.
+const GAMES_LIST = "games-list";
+
+export function rememberGamesList(path: string) {
+  try {
+    sessionStorage.setItem(GAMES_LIST, path);
+  } catch {}
+}
+
+export function gamesListPath() {
+  try {
+    return sessionStorage.getItem(GAMES_LIST) ?? "/jogos";
+  } catch {
+    return "/jogos";
+  }
+}

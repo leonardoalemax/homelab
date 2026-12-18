@@ -47,7 +47,7 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `installed`     | bool       | |
 | `finished`      | bool       | |
 | `abandoned`     | bool       | desistiu de jogar; não conta como pendente nas estatísticas |
-| `hidden`        | bool       | escondido: fora da listagem padrão e de todas as estatísticas |
+| `backlog`       | bool       | no backlog (jogos que você pretende jogar); só eles entram nas estatísticas. Padrão `false` |
 | `igdb_id`       | number     | jogo no IGDB usado pelo sync de tempos; corrija aqui um casamento errado |
 | `ttb_checked_at`| data       | só leitura: quando o sync de tempos consultou este jogo |
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
@@ -55,14 +55,14 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 
 Filtros de `GET /api/games`: `q` (título contém), `platform`, `store`, `modality`,
 `type`, `account`, `finished=true|false`, `installed=true|false`, `abandoned=true|false`.
-**Escondidos ficam fora por padrão**: use `hidden=true` para listar só os escondidos
-ou `hidden=all` para trazer todos.
+Sem filtro vem a **coleção** inteira; `backlog=true` traz só o backlog e
+`backlog=false` só o que está fora dele.
 Repita o parâmetro para vários valores: `platform=PS4&platform=PS5` traz jogos de
 PS4 **ou** PS5; filtros diferentes se somam (E).
 
 Ordenação: `sort=<coluna>` crescente ou `sort=-<coluna>` decrescente, com
 `title` (padrão), `hours`, `platforms`, `modality`, `store`, `type`, `accounts`,
-`installed`, `finished`, `abandoned`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
+`installed`, `finished`, `abandoned`, `backlog`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
 
 ### accounts
 `name`*, `platform` (`Nintendo`, `PSN`), `email`, `notes`, `is_primary` (bool), `avatar_url`.
@@ -80,12 +80,13 @@ Filtro: `account`.
 ## Outros
 
     GET  /api/stats    resumo (igual à aba dashboard): totais só de "Licença", por plataforma, modalidade e conta.
-                       Ignora escondidos (contados à parte em "hidden"); abandonados não entram em "remaining" nem nas horas
+                       Só jogos do backlog ("collection" e "not_in_backlog" dão o tamanho da coleção
+                       e quantos estão fora do backlog); abandonados não entram em "remaining" nem nas horas
     GET  /api/meta     valores distintos já usados (plataformas, lojas, contas...)
     POST /api/import   {"accounts":[...],"consoles":[...],"subscriptions":[...],"games":[...]} — upsert de tudo
     POST /api/import/steam   importa a biblioteca da Steam (STEAM_API_KEY + STEAM_IDS no servidor, ou
                        corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
-                       não mexe em terminado/abandonado/escondido/horas e soma a conta à lista do jogo.
+                       não mexe em terminado/abandonado/backlog/horas e soma a conta à lista do jogo.
                        Com o IGDB configurado, dispara o sync de tempos em seguida
     POST /api/import/library   importa uma biblioteca já lida de uma loja (usado pela extensão do Chrome):
                        {"store": "PlayStation Store", "account": "leonardoalemax", "account_platform": "PSN",
