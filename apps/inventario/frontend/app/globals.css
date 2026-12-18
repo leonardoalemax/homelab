@@ -165,6 +165,12 @@ input[type="checkbox"].abandon { accent-color: var(--bad); }
 .tile-wrap:hover .icon-btn, .tile-wrap .icon-btn.show, .tile-wrap .icon-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .games tbody tr .icon-btn, .tile-wrap .icon-btn { opacity: 1 !important; } }
 
+/* sync IGDB */
+.ttb-msg { margin: 0 0 12px; }
+.ttb-msg .progress { margin-top: 6px; }
+.ttb-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 10px; color: var(--text); }
+.ttb-details ul { margin: 6px 0 0; padding-left: 18px; max-height: 240px; overflow-y: auto; font-size: 13px; }
+
 /* filtros */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .filters input[type="search"] { flex: 1 1 220px; }

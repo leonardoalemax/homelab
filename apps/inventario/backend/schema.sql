@@ -61,6 +61,9 @@ CREATE TABLE IF NOT EXISTS games (
 -- adicionadas depois da primeira versão (o schema roda a cada subida)
 ALTER TABLE games ADD COLUMN IF NOT EXISTS abandoned BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS hidden    BOOLEAN NOT NULL DEFAULT FALSE;
+-- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
+ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);

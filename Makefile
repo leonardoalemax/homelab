@@ -1,4 +1,4 @@
-.PHONY: sync-remotes inventario-import inventario-steam
+.PHONY: sync-remotes inventario-import inventario-steam inventario-ttb
 
 INVENTARIO_URL ?= http://localhost:8079
 
@@ -17,3 +17,9 @@ inventario-import:
 inventario-steam:
 	@KEY="$${INVENTARIO_API_KEY:-$$(grep -s '^INVENTARIO_API_KEY=' .env | cut -d= -f2-)}"; \
 	curl -fsS -X POST "$(INVENTARIO_URL)/api/import/steam" -H "Authorization: Bearer $$KEY"; echo
+
+# Dispara o sync de tempo pra terminar pelo IGDB (roda em segundo plano na API;
+# acompanhe com GET /api/sync/ttb ou pelo botão na lista de jogos).
+inventario-ttb:
+	@KEY="$${INVENTARIO_API_KEY:-$$(grep -s '^INVENTARIO_API_KEY=' .env | cut -d= -f2-)}"; \
+	curl -fsS -X POST "$(INVENTARIO_URL)/api/sync/ttb" -H "Authorization: Bearer $$KEY"; echo

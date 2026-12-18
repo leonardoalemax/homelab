@@ -138,19 +138,25 @@ type Game struct {
 	Finished    bool     `json:"finished" db:"finished"`
 	Abandoned   bool     `json:"abandoned" db:"abandoned"`
 	// Hidden tira o jogo da listagem padrão e das estatísticas.
-	Hidden    bool      `json:"hidden" db:"hidden"`
-	Accounts  []string  `json:"accounts" db:"accounts"`
-	Notes     string    `json:"notes" db:"notes"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	Hidden bool `json:"hidden" db:"hidden"`
+	// IgdbID é o jogo do IGDB usado no sync de tempo pra terminar. Preencher à
+	// mão corrige um casamento errado pelo título.
+	IgdbID *int64 `json:"igdb_id" db:"igdb_id"`
+	// TTBCheckedAt é escrito só pelo sync (fora de cols), para não repetir a
+	// busca de jogos que o IGDB não tem.
+	TTBCheckedAt *time.Time `json:"ttb_checked_at" db:"ttb_checked_at"`
+	Accounts     []string   `json:"accounts" db:"accounts"`
+	Notes        string     `json:"notes" db:"notes"`
+	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
 func (Game) cols() []string {
-	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "hidden", "accounts", "notes"}
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "hidden", "igdb_id", "accounts", "notes"}
 }
 func (g *Game) vals() []any {
-	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Hidden, g.Accounts, g.Notes}
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Hidden, g.IgdbID, g.Accounts, g.Notes}
 }
 func (Game) keyCols() []string { return []string{"title", "store"} }
 func (g *Game) keyVals() []any { return []any{g.Title, g.Store} }

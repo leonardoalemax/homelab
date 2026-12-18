@@ -197,7 +197,11 @@ func (s *server) importSteam(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
-	reply(w, map[string]any{"accounts": results}, err)
+	ttbStarted := false
+	if err == nil && igdbConfigured() {
+		ttbStarted = s.startTTBSync(false)
+	}
+	reply(w, map[string]any{"accounts": results, "ttb_sync_started": ttbStarted}, err)
 }
 
 func upsertSteamGame(ctx context.Context, tx pgx.Tx, account string, g steamGame) (bool, error) {

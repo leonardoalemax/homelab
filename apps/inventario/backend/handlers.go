@@ -21,6 +21,7 @@ import (
 type server struct {
 	db     *pgxpool.Pool
 	apiKey string
+	ttb    ttbJob
 }
 
 func (s *server) routes() http.Handler {
@@ -31,6 +32,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/meta", s.meta)
 	mux.HandleFunc("POST /api/import", s.importAll)
 	mux.HandleFunc("POST /api/import/steam", s.importSteam)
+	mux.HandleFunc("GET /api/sync/ttb", s.ttbStatus)
+	mux.HandleFunc("POST /api/sync/ttb", s.ttbStart)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")
 	resource[Console](mux, s, "consoles")
@@ -215,6 +218,9 @@ func (s *server) meta(w http.ResponseWriter, r *http.Request) {
 	out["integrations"] = []string{}
 	if os.Getenv("STEAM_API_KEY") != "" && len(steamIDs()) > 0 {
 		out["integrations"] = append(out["integrations"], "steam")
+	}
+	if igdbConfigured() {
+		out["integrations"] = append(out["integrations"], "igdb")
 	}
 	reply(w, out, nil)
 }

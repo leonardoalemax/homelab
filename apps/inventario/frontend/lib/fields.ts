@@ -12,6 +12,8 @@ export type Field = {
   help?: string;
   /** ocupa a linha inteira no grid do formulário */
   wide?: boolean;
+  /** passo do input numérico (padrão 0.1) */
+  step?: string;
 };
 
 export const FIELDS: Record<Resource, Field[]> = {
@@ -28,6 +30,13 @@ export const FIELDS: Record<Resource, Field[]> = {
     { name: "abandoned", label: "Abandonado", kind: "bool" },
     { name: "hidden", label: "Escondido (fora da lista e do dashboard)", kind: "bool" },
     { name: "cover_url", label: "URL da capa", kind: "url", wide: true },
+    {
+      name: "igdb_id",
+      label: "IGDB id",
+      kind: "number",
+      step: "1",
+      help: "Preenchido pelo sync de tempos. Se casou com o jogo errado, troque pelo id certo (aparece na página do jogo no igdb.com) e apague as horas.",
+    },
     { name: "notes", label: "Observação", kind: "textarea", wide: true },
   ],
   accounts: [

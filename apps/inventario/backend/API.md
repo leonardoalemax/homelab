@@ -48,6 +48,8 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `finished`      | bool       | |
 | `abandoned`     | bool       | desistiu de jogar; não conta como pendente nas estatísticas |
 | `hidden`        | bool       | escondido: fora da listagem padrão e de todas as estatísticas |
+| `igdb_id`       | number     | jogo no IGDB usado pelo sync de tempos; corrija aqui um casamento errado |
+| `ttb_checked_at`| data       | só leitura: quando o sync de tempos consultou este jogo |
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
 | `notes`         | string     | |
 
@@ -83,7 +85,12 @@ Filtro: `account`.
     POST /api/import   {"accounts":[...],"consoles":[...],"subscriptions":[...],"games":[...]} — upsert de tudo
     POST /api/import/steam   importa a biblioteca da Steam (STEAM_API_KEY + STEAM_IDS no servidor, ou
                        corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
-                       não mexe em terminado/abandonado/escondido/horas e soma a conta à lista do jogo
+                       não mexe em terminado/abandonado/escondido/horas e soma a conta à lista do jogo.
+                       Com o IGDB configurado, dispara o sync de tempos em seguida
+    POST /api/sync/ttb[?retry=true]   preenche hours_to_beat pelo IGDB (tempo "normal") nos jogos sem
+                       horas, exceto demos. Roda em segundo plano (202); nunca sobrescreve horas existentes.
+                       retry=true reconsulta os que o IGDB não tinha
+    GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, matched, not_found
 
 ## Exemplos
 

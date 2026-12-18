@@ -46,6 +46,22 @@ Pode rodar quantas vezes quiser: só cria os jogos novos e atualiza conta/consol
 sem mexer no que você marcou. A Steam não informa tempo pra terminar (fica vazio),
 e jogos free to play que você só jogou não entram.
 
+## Tempo pra terminar (IGDB)
+
+O botão "Buscar tempos (IGDB)" na lista de jogos (ou `make inventario-ttb`)
+preenche as horas dos jogos que estão sem, usando o tempo "normal" do IGDB
+(equivale à história principal do HowLongToBeat). Precisa de um app gratuito em
+<https://dev.twitch.tv/console/apps> → `INVENTARIO_IGDB_CLIENT_ID` e
+`INVENTARIO_IGDB_CLIENT_SECRET`.
+
+- Nunca sobrescreve horas que já existem; demos ficam de fora.
+- O jogo é casado pelo título (limpando sufixos como "– Nintendo Switch 2 Edition").
+  O id casado fica em "IGDB id" no formulário: se estiver errado, troque pelo id
+  certo, apague as horas e rode de novo.
+- Os que o IGDB não tem não são consultados de novo, a não ser por
+  "tentar de novo os sem dado" (`POST /api/sync/ttb?retry=true`).
+- Depois de importar da Steam o sync roda sozinho.
+
 ## Para a IA preencher
 
 Leia `GET http://<servidor>:8079/api` (é o [API.md](backend/API.md)). Resumo:

@@ -11,6 +11,7 @@ export type Game = {
   finished: boolean;
   abandoned: boolean;
   hidden: boolean;
+  igdb_id: number | null;
   accounts: string[];
   notes: string;
   updated_at: string;

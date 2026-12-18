@@ -105,7 +105,7 @@ function FieldInput({ field, value, onChange, options }: { field: Field; value: 
       input = (
         <input
           type="number"
-          step="0.1"
+          step={field.step ?? "0.1"}
           min="0"
           value={value == null ? "" : String(value)}
           onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}

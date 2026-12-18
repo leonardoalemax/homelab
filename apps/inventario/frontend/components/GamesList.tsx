@@ -9,6 +9,7 @@ import { rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
 import { MultiSelect } from "./MultiSelect";
+import { useTTBSync } from "./TTBSync";
 
 const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "hidden", "sort"] as const;
 
@@ -50,15 +51,22 @@ export function GamesList() {
   const accountsFetch = useFetch<Account[]>("accounts");
   const accounts = accountsFetch.data;
 
+  // Sync de tempos pelo IGDB (botão só aparece com IGDB_CLIENT_ID/SECRET no backend)
+  const igdbEnabled = Boolean(meta.integrations?.includes("igdb"));
+  const ttb = useTTBSync(reload, igdbEnabled);
+
   // Importação da Steam (botão só aparece com STEAM_API_KEY e STEAM_IDS no backend)
   const steamEnabled = meta.integrations?.includes("steam");
   const [steamStatus, setSteamStatus] = useState<{ busy?: boolean; msg?: string; error?: boolean }>({});
   async function importSteam() {
     setSteamStatus({ busy: true, msg: "Buscando sua biblioteca na Steam…" });
     try {
-      const res = await api<{ accounts: { account: string; games: number; created: number; updated: number }[] }>("import/steam", { method: "POST" });
+      const res = await api<{ accounts: { account: string; games: number; created: number; updated: number }[]; ttb_sync_started: boolean }>("import/steam", {
+        method: "POST",
+      });
       const msg = res.accounts.map((a) => `${a.account}: ${a.games} jogos (${a.created} novos, ${a.updated} atualizados)`).join(" · ");
-      setSteamStatus({ msg: `Steam importada. ${msg}` });
+      setSteamStatus({ msg: `Steam importada. ${msg}${res.ttb_sync_started ? " Buscando os tempos no IGDB…" : ""}` });
+      if (res.ttb_sync_started) ttb.watch();
       reload();
       accountsFetch.reload();
       metaFetch.reload();
@@ -179,6 +187,7 @@ export function GamesList() {
               Escondidos ({hiddenCount})
             </button>
           )}
+          {igdbEnabled && !showingHidden ? ttb.button : null}
           {steamEnabled && !showingHidden ? (
             <button type="button" className="btn" onClick={importSteam} disabled={steamStatus.busy}>
               {steamStatus.busy ? "Importando…" : "Importar da Steam"}
@@ -189,6 +198,7 @@ export function GamesList() {
           </Link>
         </div>
       </div>
+      {ttb.panel}
       {steamStatus.msg && !steamStatus.busy ? <p className={steamStatus.error ? "error" : "notice"}>{steamStatus.msg}</p> : null}
       {showingHidden ? (
         <p className="muted small">Estes jogos não aparecem na lista nem contam no dashboard. Use “Mostrar” para trazê-los de volta.</p>

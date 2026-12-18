@@ -14,6 +14,9 @@ services:
             # Importação da Steam (opcional): chave da Web API e SteamID64 separados por vírgula
             - STEAM_API_KEY=${INVENTARIO_STEAM_API_KEY:-}
             - STEAM_IDS=${INVENTARIO_STEAM_IDS:-}
+            # Tempo pra terminar via IGDB (opcional): app em https://dev.twitch.tv/console/apps
+            - IGDB_CLIENT_ID=${INVENTARIO_IGDB_CLIENT_ID:-}
+            - IGDB_CLIENT_SECRET=${INVENTARIO_IGDB_CLIENT_SECRET:-}
         volumes:
             - ../../apps/inventario/seed:/seed:ro
         ports:
