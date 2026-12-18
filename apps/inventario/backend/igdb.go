@@ -287,6 +287,7 @@ type ttbStatus struct {
 	Total      int        `json:"total"`
 	Done       int        `json:"done"`
 	Updated    int        `json:"updated"`
+	Linked     int        `json:"linked"` // jogos que já tinham horas e foram ligados ao IGDB
 	NotFound   []string   `json:"not_found"`
 	Matched    []ttbMatch `json:"matched"`
 	Error      string     `json:"error,omitempty"`
@@ -313,9 +314,10 @@ func (j *ttbJob) update(fn func(*ttbStatus)) {
 }
 
 type ttbCandidate struct {
-	id     int64
-	title  string
-	igdbID *int64
+	id       int64
+	title    string
+	igdbID   *int64
+	hasHours bool // já tem horas: só falta ligar ao IGDB
 }
 
 // GET /api/sync/ttb
@@ -372,11 +374,12 @@ func (s *server) runTTBSync(retry bool) {
 }
 
 func (s *server) syncTTB(ctx context.Context, retry bool) error {
-	// Sem horas, não demo. Os que o IGDB não tinha só voltam com retry ou se o
-	// jogo foi editado depois da última consulta (ex.: você corrigiu o igdb_id).
+	// Não demo, sem horas ou sem ligação com o IGDB. Os que o IGDB não tinha só
+	// voltam com retry ou se o jogo foi editado depois da última consulta (ex.:
+	// você corrigiu o igdb_id). Quem já tem horas só ganha a ligação.
 	rows, err := s.db.Query(ctx, `
-		SELECT id, title, igdb_id FROM games
-		WHERE hours_to_beat IS NULL AND modality <> 'Demo'
+		SELECT id, title, igdb_id, hours_to_beat IS NOT NULL FROM games
+		WHERE (hours_to_beat IS NULL OR igdb_id IS NULL) AND modality <> 'Demo'
 		  AND (ttb_checked_at IS NULL OR updated_at > ttb_checked_at OR $1)
 		ORDER BY lower(title)`, retry)
 	if err != nil {
@@ -385,7 +388,7 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 	var games []ttbCandidate
 	for rows.Next() {
 		var g ttbCandidate
-		if err := rows.Scan(&g.id, &g.title, &g.igdbID); err != nil {
+		if err := rows.Scan(&g.id, &g.title, &g.igdbID, &g.hasHours); err != nil {
 			rows.Close()
 			return err
 		}
@@ -396,12 +399,23 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 		return err
 	}
 	s.ttb.update(func(st *ttbStatus) { st.Total = len(games) })
-	if len(games) == 0 {
-		return nil
-	}
 
-	c := newIGDBClient()
-	if err := c.auth(ctx); err != nil {
+	// autentica só se houver o que consultar
+	var c *igdbClient
+	client := func() (*igdbClient, error) {
+		if c == nil {
+			nc := newIGDBClient()
+			if err := nc.auth(ctx); err != nil {
+				return nil, err
+			}
+			c = nc
+		}
+		return c, nil
+	}
+	if len(games) == 0 {
+		return s.fillIGDBMeta(ctx, client)
+	}
+	if _, err := client(); err != nil {
 		return err
 	}
 
@@ -418,7 +432,9 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 			}
 			cands[i] = pickCandidates(g.title, results)
 		}
-		allIDs = append(allIDs, cands[i]...)
+		if !g.hasHours {
+			allIDs = append(allIDs, cands[i]...)
+		}
 		s.ttb.update(func(st *ttbStatus) { st.Done = i + 1 })
 	}
 
@@ -430,6 +446,19 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 
 	// 3) grava: primeiro candidato com tempo; nunca sobrescreve horas existentes
 	for i, g := range games {
+		if g.hasHours {
+			var igdbID *int64
+			if len(cands[i]) > 0 {
+				igdbID = &cands[i][0]
+			}
+			if _, err := s.db.Exec(ctx, `UPDATE games SET ttb_checked_at = now(), igdb_id = coalesce(igdb_id, $2) WHERE id = $1`, g.id, igdbID); err != nil {
+				return err
+			}
+			if igdbID != nil {
+				s.ttb.update(func(st *ttbStatus) { st.Linked++ })
+			}
+			continue
+		}
 		var hit *ttbMatch
 		for _, id := range cands[i] {
 			if h := ttb[id].hours(); h > 0 {
@@ -461,5 +490,6 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 			})
 		}
 	}
-	return nil
+	// nome e página do IGDB dos jogos ligados (inclusive os de agora)
+	return s.fillIGDBMeta(ctx, client)
 }

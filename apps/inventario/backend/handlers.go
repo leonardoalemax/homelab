@@ -22,6 +22,7 @@ type server struct {
 	db     *pgxpool.Pool
 	apiKey string
 	ttb    ttbJob
+	igdb   igdbShared
 }
 
 func (s *server) routes() http.Handler {
@@ -35,6 +36,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/import/library", s.importLibrary)
 	mux.HandleFunc("GET /api/sync/ttb", s.ttbStatus)
 	mux.HandleFunc("POST /api/sync/ttb", s.ttbStart)
+	mux.HandleFunc("GET /api/igdb/search", s.igdbSearch)
+	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")
 	resource[Console](mux, s, "consoles")

@@ -9,12 +9,13 @@ import { listHref, rememberGamesList, rememberListQuery } from "@/lib/listQuery"
 import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
 import { MultiSelect } from "./MultiSelect";
+import { IgdbLinkModal } from "./IgdbLinkModal";
 import { useTTBSync } from "./TTBSync";
 
-const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "sort"] as const;
-// Progresso (instalado/terminado/abandonado) e horas são assunto do backlog:
-// a coleção não mostra nem filtra por eles.
-const PROGRESS = new Set(["finished", "installed", "abandoned", "-finished", "-installed", "-abandoned", "hours", "-hours"]);
+const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "igdb", "sort"] as const;
+// Progresso (instalado/terminado/abandonado), horas e IGDB são assunto do
+// backlog: a coleção não mostra nem filtra por eles.
+const PROGRESS = new Set(["igdb", "finished", "installed", "abandoned", "-finished", "-installed", "-abandoned", "hours", "-hours"]);
 
 // Ordenações do select (útil na vista de capas, que não tem cabeçalho).
 const SORTS: [string, string][] = [
@@ -145,6 +146,46 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
 
   // Adicionar/tirar do backlog. No backlog (ou na coleção filtrada por
   // "no backlog?") o jogo sai da lista; na coleção sem esse filtro, só troca o botão.
+  // ligação com o IGDB (só no backlog): o modal busca e grava a escolha
+  const [linking, setLinking] = useState<Game | null>(null);
+  function onLinked(updated: Game) {
+    const leaves = params.get("igdb") === "false" && updated.igdb_id != null;
+    setData((list) => (leaves ? list?.filter((g) => g.id !== updated.id) : list?.map((g) => (g.id === updated.id ? updated : g))) ?? null);
+  }
+  // demos raramente estão no IGDB: não contam como pendência (dá pra ligar mesmo assim)
+  const needsLink = (g: Game) => g.igdb_id == null && g.modality !== "Demo";
+  const unlinked = (games ?? []).filter(needsLink).length;
+
+  const igdbCell = (g: Game) =>
+    g.igdb_id != null ? (
+      <div className="igdb-cell">
+        <a href={g.igdb_url ?? `https://www.igdb.com/search?q=${encodeURIComponent(g.title)}`} target="_blank" rel="noreferrer" title={`IGDB #${g.igdb_id}`}>
+          {g.igdb_name ?? `#${g.igdb_id}`}
+        </a>
+        {igdbEnabled ? (
+          <button type="button" className="icon-btn" title="Trocar o jogo ligado no IGDB" onClick={() => setLinking(g)}>
+            trocar
+          </button>
+        ) : null}
+      </div>
+    ) : !needsLink(g) ? (
+      igdbEnabled ? (
+        <button type="button" className="icon-btn" title="Demo sem ligação com o IGDB: clique para buscar" onClick={() => setLinking(g)}>
+          ligar
+        </button>
+      ) : (
+        <span className="muted">—</span>
+      )
+    ) : igdbEnabled ? (
+      <button type="button" className="igdb-warn" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking(g)}>
+        ⚠ Ligar
+      </button>
+    ) : (
+      <span className="muted" title="Sem ligação com o IGDB (configure o IGDB no backend para ligar)">
+        ⚠ sem ligação
+      </span>
+    );
+
   async function setBacklog(game: Game, on: boolean) {
     const updated = await patch<Game>("games", game.id, { backlog: on });
     const leaves = isBacklog || params.get("backlog") != null;
@@ -244,6 +285,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
               <option value="true">Instalados</option>
               <option value="false">Não instalados</option>
             </select>
+            <select value={params.get("igdb") ?? ""} onChange={(e) => setFilter("igdb", e.target.value)}>
+              <option value="">IGDB?</option>
+              <option value="true">Ligados ao IGDB</option>
+              <option value="false">Sem ligação</option>
+            </select>
           </>
         ) : (
           <select value={params.get("backlog") ?? ""} onChange={(e) => setFilter("backlog", e.target.value)}>
@@ -274,6 +320,14 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
       {error ? <p className="error">{error}</p> : null}
       <p className="muted small">
         {loading && !games ? "Carregando…" : `${games?.length ?? 0} jogos${isBacklog ? ` · ${fmtHours(totalHours)} pra terminar os que faltam` : ""}`}
+        {isBacklog && unlinked && params.get("igdb") !== "false" ? (
+          <>
+            {" · "}
+            <button type="button" className="linklike warn" onClick={() => setFilter("igdb", "false")}>
+              ⚠ {unlinked} sem ligação com o IGDB
+            </button>
+          </>
+        ) : null}
         {hasFilters ? (
           <>
             {" · "}
@@ -298,6 +352,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                 </div>
               </Link>
               {backlogButton(g)}
+              {isBacklog && needsLink(g) && igdbEnabled ? (
+                <button type="button" className="igdb-warn tile-igdb" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking(g)}>
+                  ⚠ IGDB
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
@@ -310,6 +369,7 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
               {th("modality", "Modalidade")}
               {th("platforms", "Console")}
               {isBacklog ? th("hours", "Tempo", "num") : null}
+              {isBacklog ? <th>IGDB</th> : null}
               {isBacklog ? (
                 <>
                   {th("installed", "Instalado")}
@@ -340,6 +400,7 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                   ))}
                 </td>
                 {isBacklog ? <td className="num">{fmtHours(g.hours_to_beat)}</td> : null}
+                {isBacklog ? <td>{igdbCell(g)}</td> : null}
                 {isBacklog ? (
                   <>
                     <td>
@@ -366,6 +427,7 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
           </tbody>
         </table>
       )}
+      {linking ? <IgdbLinkModal game={linking} onClose={() => setLinking(null)} onLinked={onLinked} /> : null}
     </>
   );
 }

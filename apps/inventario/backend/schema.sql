@@ -75,6 +75,22 @@ ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog   BOOLEAN NOT NULL DEFAULT FA
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
+-- nome e página do jogo ligado no IGDB (preenchidos pela API, não à mão)
+ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_name      TEXT;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_url       TEXT;
+
+-- trocar o igdb_id à mão (formulário, PATCH) apaga nome e página do jogo
+-- antigo; o próximo sync de tempos preenche os do novo
+CREATE OR REPLACE FUNCTION games_igdb_changed() RETURNS trigger AS $$
+BEGIN
+    IF NEW.igdb_id IS DISTINCT FROM OLD.igdb_id AND NEW.igdb_url IS NOT DISTINCT FROM OLD.igdb_url THEN
+        NEW.igdb_name := NULL;
+        NEW.igdb_url := NULL;
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS games_igdb_changed ON games;
+CREATE TRIGGER games_igdb_changed BEFORE UPDATE ON games FOR EACH ROW EXECUTE FUNCTION games_igdb_changed();
 
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);

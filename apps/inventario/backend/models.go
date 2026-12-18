@@ -146,10 +146,14 @@ type Game struct {
 	// TTBCheckedAt é escrito só pelo sync (fora de cols), para não repetir a
 	// busca de jogos que o IGDB não tem.
 	TTBCheckedAt *time.Time `json:"ttb_checked_at" db:"ttb_checked_at"`
-	Accounts     []string   `json:"accounts" db:"accounts"`
-	Notes        string     `json:"notes" db:"notes"`
-	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
+	// Nome e página do jogo ligado no IGDB, só leitura: vêm da ligação
+	// (POST /api/games/{id}/igdb) ou do sync de tempos.
+	IgdbName  *string   `json:"igdb_name" db:"igdb_name"`
+	IgdbURL   *string   `json:"igdb_url" db:"igdb_url"`
+	Accounts  []string  `json:"accounts" db:"accounts"`
+	Notes     string    `json:"notes" db:"notes"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
@@ -188,6 +192,7 @@ func (g *Game) validate() error {
 //
 //	q=texto  platform=PS4&platform=PS5  store=...  modality=Licença  type=...
 //	account=...  finished=true|false  installed=true|false  abandoned=true|false
+//	igdb=true|false (ligado ou não a um jogo do IGDB)
 //	backlog=true (só o backlog) | backlog=false (só os fora dele); sem o parâmetro, a coleção toda
 func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
@@ -205,6 +210,13 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 	for _, col := range []string{"store", "modality", "type"} {
 		if v := values(q, col); len(v) > 0 {
 			b.add(col+" = ANY(%s)", v)
+		}
+	}
+	if v, err := strconv.ParseBool(q.Get("igdb")); err == nil {
+		if v {
+			b.where = append(b.where, "igdb_id IS NOT NULL")
+		} else {
+			b.where = append(b.where, "igdb_id IS NULL")
 		}
 	}
 	for _, col := range []string{"finished", "installed", "abandoned", "backlog"} {

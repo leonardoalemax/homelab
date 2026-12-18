@@ -35,7 +35,7 @@ export const FIELDS: Record<Resource, Field[]> = {
       label: "IGDB id",
       kind: "number",
       step: "1",
-      help: "Preenchido pelo sync de tempos. Se casou com o jogo errado, troque pelo id certo (aparece na página do jogo no igdb.com) e apague as horas.",
+      help: "Preenchido pelo sync de tempos ou pelo botão IGDB do backlog, que busca e mostra os candidatos. Também dá pra colar o id aqui (aparece na página do jogo no igdb.com).",
     },
     { name: "notes", label: "Observação", kind: "textarea", wide: true },
   ],

@@ -50,12 +50,14 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `backlog`       | bool       | no backlog (jogos que você pretende jogar); só eles entram nas estatísticas. Padrão `false` |
 | `igdb_id`       | number     | jogo no IGDB usado pelo sync de tempos; corrija aqui um casamento errado |
 | `ttb_checked_at`| data       | só leitura: quando o sync de tempos consultou este jogo |
+| `igdb_name`     | string     | só leitura: nome do jogo ligado no IGDB |
+| `igdb_url`      | string     | só leitura: página do jogo ligado no IGDB |
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
 | `notes`         | string     | |
 
 Filtros de `GET /api/games`: `q` (título contém), `platform`, `store`, `modality`,
 `type`, `account`, `finished=true|false`, `installed=true|false`, `abandoned=true|false`.
-Sem filtro vem a **coleção** inteira; `backlog=true` traz só o backlog e
+`igdb=true|false` (ligado ou não ao IGDB). Sem filtro vem a **coleção** inteira; `backlog=true` traz só o backlog e
 `backlog=false` só o que está fora dele.
 Repita o parâmetro para vários valores: `platform=PS4&platform=PS5` traz jogos de
 PS4 **ou** PS5; filtros diferentes se somam (E).
@@ -88,6 +90,10 @@ Filtro: `account`.
                        corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
                        não mexe em terminado/abandonado/backlog/horas e soma a conta à lista do jogo.
                        Com o IGDB configurado, dispara o sync de tempos em seguida
+    GET  /api/igdb/search?q=título   candidatos no IGDB (q só com dígitos busca pelo id): id, name, url, year,
+                       platforms, cover_url, hours (hours_from_parent = tempo do jogo principal)
+    PUT  /api/games/{id}/igdb   {"igdb_id": 1234} liga o jogo (grava nome/página e troca as horas pelas do IGDB,
+                       se ele tiver); {"igdb_id": null} desliga
     POST /api/import/library   importa uma biblioteca já lida de uma loja (usado pela extensão do Chrome):
                        {"store": "PlayStation Store", "account": "leonardoalemax", "account_platform": "PSN",
                         "avatar_url": "...", "games": [{"title": "...", "platforms": ["PS5"],
@@ -96,9 +102,10 @@ Filtro: `account`.
                        normalizado na loja: sem ™, acento, caixa ou sufixos de edição) só ganha a conta, o console
                        e a capa se faltar. Com o IGDB configurado e jogos novos, dispara o sync de tempos
     POST /api/sync/ttb[?retry=true]   preenche hours_to_beat pelo IGDB (tempo "normal") nos jogos sem
-                       horas, exceto demos. Roda em segundo plano (202); nunca sobrescreve horas existentes.
+                       horas, exceto demos, e liga ao IGDB (pelo título) os que já têm horas mas não têm ligação.
+                       Roda em segundo plano (202); nunca sobrescreve horas existentes.
                        retry=true reconsulta os que o IGDB não tinha
-    GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, matched, not_found
+    GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, linked, matched, not_found
 
 ## Exemplos
 

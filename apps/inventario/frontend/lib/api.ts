@@ -12,6 +12,8 @@ export type Game = {
   abandoned: boolean;
   backlog: boolean;
   igdb_id: number | null;
+  igdb_name: string | null;
+  igdb_url: string | null;
   accounts: string[];
   notes: string;
   updated_at: string;

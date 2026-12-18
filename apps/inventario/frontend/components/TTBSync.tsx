@@ -9,6 +9,7 @@ type Status = {
   total: number;
   done: number;
   updated: number;
+  linked?: number;
   not_found: string[];
   matched: { id: number; title: string; igdb_id: number; hours: number }[];
   error?: string;
@@ -76,7 +77,7 @@ export function useTTBSync(onFinished: () => void, enabled: boolean) {
   const finished = seen && status && !running && status.finished_at;
 
   const button = (
-    <button type="button" className="btn" onClick={() => start()} disabled={running} title="Preenche o tempo pra terminar dos jogos sem horas usando o IGDB">
+    <button type="button" className="btn" onClick={() => start()} disabled={running} title="Liga os jogos ao IGDB pelo título e preenche o tempo pra terminar dos que estão sem horas">
       {running ? `IGDB ${status!.done}/${status!.total}…` : "Buscar tempos (IGDB)"}
     </button>
   );
@@ -97,10 +98,11 @@ export function useTTBSync(onFinished: () => void, enabled: boolean) {
           {status.error ? (
             <>Sync do IGDB parou: {status.error}</>
           ) : status.total === 0 ? (
-            <>Nenhum jogo pendente: todos já têm tempo ou já foram consultados.</>
+            <>Nenhum jogo pendente: todos já estão ligados ao IGDB ou já foram consultados.</>
           ) : (
             <>
               IGDB: {status.updated} {status.updated === 1 ? "jogo ganhou" : "jogos ganharam"} tempo pra terminar
+              {status.linked ? `, ${status.linked} que já tinham tempo foram ligados ao IGDB` : ""}
               {status.not_found.length ? `, ${status.not_found.length} sem dado no IGDB` : ""}.
             </>
           )}{" "}
