@@ -25,6 +25,8 @@ body {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+.linklike { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.linklike:hover { text-decoration: underline; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 24px; }
 h1 { font-size: 24px; margin: 0 0 16px; }

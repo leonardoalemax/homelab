@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { fmtHours, patch, type Account, type Game } from "@/lib/api";
 import { useFetch, useMeta } from "@/lib/hooks";
+import { rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
 
@@ -15,8 +16,10 @@ export function GamesList() {
   const pathname = usePathname();
   const params = useSearchParams();
   const meta = useMeta();
-  const [view, setView] = useState<"grid" | "table">("table");
-  const [q, setQ] = useState(params.get("q") ?? "");
+  // Tudo que define a lista mora na URL: filtros, ordenação e a vista (view=capas).
+  const view = params.get("view") === "capas" ? "grid" : "table";
+  const urlQ = params.get("q") ?? "";
+  const [q, setQ] = useState(urlQ);
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
@@ -31,29 +34,38 @@ export function GamesList() {
   const accounts = useFetch<Account[]>("accounts").data;
   const accountByName = useMemo(() => new Map((accounts ?? []).map((a) => [a.name, a])), [accounts]);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("games-view");
-    if (saved === "grid" || saved === "table") setView(saved);
-  }, []);
+  // lembra a URL atual para o formulário e o menu voltarem com os mesmos filtros
+  const fullQuery = params.toString();
+  useEffect(() => rememberListQuery(pathname, fullQuery), [pathname, fullQuery]);
+
+  // voltar/avançar do navegador muda a URL: o campo de busca acompanha
+  useEffect(() => setQ(urlQ), [urlQ]);
 
   // busca com debounce
   useEffect(() => {
-    if ((params.get("q") ?? "") === q) return;
-    const t = setTimeout(() => setFilter("q", q), 300);
+    if (urlQ === q) return;
+    const t = setTimeout(() => setParams({ q }), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  function setFilter(key: string, value: string) {
-    const p = new URLSearchParams(params.toString());
-    if (value) p.set(key, value);
-    else p.delete(key);
+  // Parte da URL atual de verdade (não do render), para um filtro trocado
+  // durante o debounce da busca não ser desfeito por ele.
+  function setParams(changes: Record<string, string>, base = window.location.search) {
+    const p = new URLSearchParams(base);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) p.set(k, v);
+      else p.delete(k);
+    }
     router.replace(`${pathname}${p.size ? `?${p}` : ""}`, { scroll: false });
   }
 
-  function changeView(v: "grid" | "table") {
-    setView(v);
-    localStorage.setItem("games-view", v);
+  const setFilter = (key: string, value: string) => setParams({ [key]: value });
+  const changeView = (v: "grid" | "table") => setParams({ view: v === "grid" ? "capas" : "" });
+
+  function clearFilters() {
+    setQ("");
+    setParams({}, params.get("view") ? `view=${params.get("view")}` : "");
   }
 
   async function toggle(game: Game, field: "installed" | "finished") {
@@ -121,9 +133,9 @@ export function GamesList() {
         {query ? (
           <>
             {" · "}
-            <a href={pathname} onClick={() => setQ("")}>
+            <button type="button" className="linklike" onClick={clearFilters}>
               limpar filtros
-            </a>
+            </button>
           </>
         ) : null}
       </p>
