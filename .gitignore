@@ -2,3 +2,5 @@ apps/remotes/*/
 scrobbler/config/logs/*
 services/infra/samba/cache/*
 services/infra/samba/lib/*
+# seed do inventario tem e-mails e números de série
+apps/inventario/seed/*.json

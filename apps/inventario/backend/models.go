@@ -1,0 +1,258 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// entity é implementado por cada tabela. Os campos com tag `db` são lidos com
+// pgx.RowToStructByName; cols/vals definem o que é gravado em insert/update.
+type entity interface {
+	table() string
+	cols() []string
+	vals() []any
+	// keyCols são as colunas da chave natural usada no upsert (bulk/import).
+	keyCols() []string
+	keyVals() []any
+	normalize()
+	validate() error
+}
+
+// filterable permite filtros por query string na listagem.
+type filterable interface {
+	filters(r *http.Request) (where []string, args []any)
+	orderBy(r *http.Request) string
+}
+
+type Account struct {
+	ID        int64     `json:"id" db:"id"`
+	Name      string    `json:"name" db:"name"`
+	Platform  string    `json:"platform" db:"platform"`
+	Email     string    `json:"email" db:"email"`
+	Notes     string    `json:"notes" db:"notes"`
+	IsPrimary bool      `json:"is_primary" db:"is_primary"`
+	AvatarURL *string   `json:"avatar_url" db:"avatar_url"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+}
+
+func (Account) table() string { return "accounts" }
+func (Account) cols() []string {
+	return []string{"name", "platform", "email", "notes", "is_primary", "avatar_url"}
+}
+func (a *Account) vals() []any {
+	return []any{a.Name, a.Platform, a.Email, a.Notes, a.IsPrimary, a.AvatarURL}
+}
+func (Account) keyCols() []string { return []string{"name"} }
+func (a *Account) keyVals() []any { return []any{a.Name} }
+func (a *Account) normalize() {
+	a.Name = strings.TrimSpace(a.Name)
+	a.AvatarURL = blankToNil(a.AvatarURL)
+}
+func (a *Account) validate() error { return required("name", a.Name) }
+
+type Console struct {
+	ID                 int64      `json:"id" db:"id"`
+	Name               string     `json:"name" db:"name"`
+	ImageURL           *string    `json:"image_url" db:"image_url"`
+	Device             string     `json:"device" db:"device"`
+	Serial             string     `json:"serial" db:"serial"`
+	ConsoleUsers       []string   `json:"console_users" db:"console_users"`
+	Accounts           []string   `json:"accounts" db:"accounts"`
+	SharesVirtualCards bool       `json:"shares_virtual_cards" db:"shares_virtual_cards"`
+	LastUpdate         *time.Time `json:"last_update" db:"last_update"`
+	CreatedAt          time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at" db:"updated_at"`
+}
+
+func (Console) table() string { return "consoles" }
+func (Console) cols() []string {
+	return []string{"name", "image_url", "device", "serial", "console_users", "accounts", "shares_virtual_cards", "last_update"}
+}
+func (c *Console) vals() []any {
+	return []any{c.Name, c.ImageURL, c.Device, c.Serial, c.ConsoleUsers, c.Accounts, c.SharesVirtualCards, c.LastUpdate}
+}
+func (Console) keyCols() []string { return []string{"name"} }
+func (c *Console) keyVals() []any { return []any{c.Name} }
+func (c *Console) normalize() {
+	c.Name = strings.TrimSpace(c.Name)
+	c.ImageURL = blankToNil(c.ImageURL)
+	c.ConsoleUsers = cleanList(c.ConsoleUsers)
+	c.Accounts = cleanList(c.Accounts)
+}
+func (c *Console) validate() error { return required("name", c.Name) }
+
+type Subscription struct {
+	ID             int64      `json:"id" db:"id"`
+	Account        string     `json:"account" db:"account"`
+	ImageURL       *string    `json:"image_url" db:"image_url"`
+	Service        string     `json:"service" db:"service"`
+	Plan           string     `json:"plan" db:"plan"`
+	ExpiresAt      *time.Time `json:"expires_at" db:"expires_at"`
+	AutoRenew      bool       `json:"auto_renew" db:"auto_renew"`
+	CancelDeadline *time.Time `json:"cancel_deadline" db:"cancel_deadline"`
+	Price          *float64   `json:"price" db:"price"`
+	Period         string     `json:"period" db:"period"`
+	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+}
+
+func (Subscription) table() string { return "subscriptions" }
+func (Subscription) cols() []string {
+	return []string{"account", "image_url", "service", "plan", "expires_at", "auto_renew", "cancel_deadline", "price", "period"}
+}
+func (s *Subscription) vals() []any {
+	return []any{s.Account, s.ImageURL, s.Service, s.Plan, s.ExpiresAt, s.AutoRenew, s.CancelDeadline, s.Price, s.Period}
+}
+func (Subscription) keyCols() []string { return []string{"account", "service"} }
+func (s *Subscription) keyVals() []any { return []any{s.Account, s.Service} }
+func (s *Subscription) normalize() {
+	s.Account = strings.TrimSpace(s.Account)
+	s.Service = strings.TrimSpace(s.Service)
+	s.ImageURL = blankToNil(s.ImageURL)
+}
+func (s *Subscription) validate() error {
+	return errors.Join(required("account", s.Account), required("service", s.Service))
+}
+func (Subscription) filters(r *http.Request) ([]string, []any) {
+	b := &whereBuilder{}
+	b.eq("account", r.URL.Query().Get("account"))
+	return b.where, b.args
+}
+func (Subscription) orderBy(*http.Request) string { return "expires_at NULLS LAST, id" }
+
+type Game struct {
+	ID          int64     `json:"id" db:"id"`
+	Title       string    `json:"title" db:"title"`
+	CoverURL    *string   `json:"cover_url" db:"cover_url"`
+	Type        string    `json:"type" db:"type"`
+	Modality    string    `json:"modality" db:"modality"`
+	Store       string    `json:"store" db:"store"`
+	Platforms   []string  `json:"platforms" db:"platforms"`
+	HoursToBeat *float64  `json:"hours_to_beat" db:"hours_to_beat"`
+	Installed   bool      `json:"installed" db:"installed"`
+	Finished    bool      `json:"finished" db:"finished"`
+	Accounts    []string  `json:"accounts" db:"accounts"`
+	Notes       string    `json:"notes" db:"notes"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+}
+
+func (Game) table() string { return "games" }
+func (Game) cols() []string {
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "accounts", "notes"}
+}
+func (g *Game) vals() []any {
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Accounts, g.Notes}
+}
+func (Game) keyCols() []string { return []string{"title", "store"} }
+func (g *Game) keyVals() []any { return []any{g.Title, g.Store} }
+func (g *Game) normalize() {
+	g.Title = strings.TrimSpace(g.Title)
+	g.Store = strings.TrimSpace(g.Store)
+	g.CoverURL = blankToNil(g.CoverURL)
+	g.Platforms = cleanList(g.Platforms)
+	g.Accounts = cleanList(g.Accounts)
+	if g.Type == "" {
+		g.Type = "Digital"
+	}
+	if g.Modality == "" {
+		g.Modality = "Licença"
+	}
+}
+func (g *Game) validate() error {
+	var errs []error
+	errs = append(errs, required("title", g.Title), required("store", g.Store))
+	if g.HoursToBeat != nil && *g.HoursToBeat < 0 {
+		errs = append(errs, errors.New("hours_to_beat não pode ser negativo"))
+	}
+	return errors.Join(errs...)
+}
+
+// Filtros de /api/games:
+//
+//	q=texto  platform=PS5  store=...  modality=Licença  account=...
+//	finished=true|false  installed=true|false  sort=title|hours|updated
+func (Game) filters(r *http.Request) ([]string, []any) {
+	q := r.URL.Query()
+	b := &whereBuilder{}
+	if s := strings.TrimSpace(q.Get("q")); s != "" {
+		b.add("title ILIKE '%' || %s || '%'", s)
+	}
+	if s := q.Get("platform"); s != "" {
+		b.add("%s = ANY(platforms)", s)
+	}
+	if s := q.Get("account"); s != "" {
+		b.add("%s = ANY(accounts)", s)
+	}
+	b.eq("store", q.Get("store"))
+	b.eq("modality", q.Get("modality"))
+	b.eq("type", q.Get("type"))
+	for _, col := range []string{"finished", "installed"} {
+		if v, err := strconv.ParseBool(q.Get(col)); err == nil {
+			b.add(col+" = %s", v)
+		}
+	}
+	return b.where, b.args
+}
+
+func (Game) orderBy(r *http.Request) string {
+	switch r.URL.Query().Get("sort") {
+	case "hours":
+		return "hours_to_beat NULLS LAST, lower(title)"
+	case "-hours":
+		return "hours_to_beat DESC NULLS LAST, lower(title)"
+	case "updated":
+		return "updated_at DESC"
+	default:
+		return "lower(title), store"
+	}
+}
+
+func required(field, v string) error {
+	if strings.TrimSpace(v) == "" {
+		return errors.New(field + " é obrigatório")
+	}
+	return nil
+}
+
+func blankToNil(s *string) *string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return nil
+	}
+	t := strings.TrimSpace(*s)
+	return &t
+}
+
+func cleanList(in []string) []string {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+type whereBuilder struct {
+	where []string
+	args  []any
+}
+
+// add recebe uma expressão com um único %s, trocado pelo placeholder $n.
+func (b *whereBuilder) add(expr string, arg any) {
+	b.args = append(b.args, arg)
+	b.where = append(b.where, strings.Replace(expr, "%s", "$"+strconv.Itoa(len(b.args)), 1))
+}
+
+func (b *whereBuilder) eq(col, v string) {
+	if v != "" {
+		b.add(col+" = %s", v)
+	}
+}

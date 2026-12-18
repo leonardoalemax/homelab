@@ -1,2 +1,3 @@
 CREATE DATABASE gitea;
 CREATE DATABASE affine;
+CREATE DATABASE inventario;

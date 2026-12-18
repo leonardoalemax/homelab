@@ -1,0 +1,89 @@
+# Inventário de jogos — API
+
+Base: `http://<servidor>:8079/api` (ou `https://inventario.<domínio>/api` via front).
+Todas as respostas são JSON. Leituras (GET) são abertas. Escritas exigem a chave
+quando `API_KEY` está configurada:
+
+    Authorization: Bearer <API_KEY>     (ou X-API-Key: <API_KEY>)
+
+Datas usam RFC 3339 com fuso, ex.: `2027-09-08T14:51:00-03:00`.
+Listas (`platforms`, `accounts`, `console_users`) são arrays de strings.
+
+## Recursos
+
+| Recurso          | Chave natural (usada no upsert) |
+|------------------|----------------------------------|
+| `games`          | `title` + `store`                |
+| `accounts`       | `name`                           |
+| `consoles`       | `name`                           |
+| `subscriptions`  | `account` + `service`            |
+
+Para cada recurso:
+
+    GET    /api/{recurso}              lista
+    POST   /api/{recurso}              cria (409 se a chave natural já existe)
+    POST   /api/{recurso}/upsert       cria ou atualiza pela chave natural; aceita objeto ou lista
+    GET    /api/{recurso}/{id}
+    PUT    /api/{recurso}/{id}         substitui o registro inteiro
+    PATCH  /api/{recurso}/{id}         altera só os campos enviados
+    DELETE /api/{recurso}/{id}
+
+**Para a IA, prefira `POST /api/{recurso}/upsert`.** Num registro que já existe,
+só os campos enviados mudam; os outros ficam como estão. Uma lista é gravada numa
+transação: se um item falhar, nada é gravado e o erro diz qual índice falhou.
+
+## Campos
+
+### games
+| Campo           | Tipo       | Valores usados hoje |
+|-----------------|------------|---------------------|
+| `title`         | string*    | |
+| `store`         | string*    | `PlayStation Store`, `Nintendo eShop` |
+| `cover_url`     | string     | URL da capa |
+| `type`          | string     | `Digital` (padrão), `Físico` |
+| `modality`      | string     | `Licença` (padrão), `Free to play`, `Demo` |
+| `platforms`     | string[]   | `PS4`, `PS5`, `Switch`, `Switch 2` |
+| `hours_to_beat` | number     | horas pra terminar (HowLongToBeat, história principal) |
+| `installed`     | bool       | |
+| `finished`      | bool       | |
+| `accounts`      | string[]   | nomes de `accounts` que têm a licença |
+| `notes`         | string     | |
+
+Filtros de `GET /api/games`: `q` (título contém), `platform`, `store`, `modality`,
+`type`, `account`, `finished=true|false`, `installed=true|false`,
+`sort=title|hours|-hours|updated`.
+
+### accounts
+`name`*, `platform` (`Nintendo`, `PSN`), `email`, `notes`, `is_primary` (bool), `avatar_url`.
+
+### consoles
+`name`*, `device` (ex.: `Nintendo Switch 2`, `PlayStation 5`), `serial`, `image_url`,
+`console_users` (string[]), `accounts` (string[]), `shares_virtual_cards` (bool),
+`last_update` (data).
+
+### subscriptions
+`account`*, `service`*, `plan`, `image_url`, `expires_at` (data), `auto_renew` (bool),
+`cancel_deadline` (data), `price` (number, em R$), `period` (ex.: `365 dias`).
+Filtro: `account`.
+
+## Outros
+
+    GET  /api/stats    resumo (igual à aba dashboard): totais só de "Licença", por plataforma, modalidade e conta
+    GET  /api/meta     valores distintos já usados (plataformas, lojas, contas...)
+    POST /api/import   {"accounts":[...],"consoles":[...],"subscriptions":[...],"games":[...]} — upsert de tudo
+
+## Exemplos
+
+Adicionar ou atualizar um jogo:
+
+    curl -X POST http://servidor:8079/api/games/upsert \
+      -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
+      -d '{"title":"Hades II","store":"Nintendo eShop","platforms":["Switch 2"],"accounts":["leonardobr"],"hours_to_beat":30}'
+
+Marcar como terminado (sem saber o id):
+
+    curl -X POST http://servidor:8079/api/games/upsert \
+      -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
+      -d '{"title":"Hades II","store":"Nintendo eShop","finished":true}'
+
+Vários de uma vez: mande uma lista `[{...},{...}]` para o mesmo endpoint.

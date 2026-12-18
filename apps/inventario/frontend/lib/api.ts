@@ -1,0 +1,114 @@
+export type Game = {
+  id: number;
+  title: string;
+  cover_url: string | null;
+  type: string;
+  modality: string;
+  store: string;
+  platforms: string[];
+  hours_to_beat: number | null;
+  installed: boolean;
+  finished: boolean;
+  accounts: string[];
+  notes: string;
+  updated_at: string;
+};
+
+export type Account = {
+  id: number;
+  name: string;
+  platform: string;
+  email: string;
+  notes: string;
+  is_primary: boolean;
+  avatar_url: string | null;
+};
+
+export type Console = {
+  id: number;
+  name: string;
+  image_url: string | null;
+  device: string;
+  serial: string;
+  console_users: string[];
+  accounts: string[];
+  shares_virtual_cards: boolean;
+  last_update: string | null;
+};
+
+export type Subscription = {
+  id: number;
+  account: string;
+  image_url: string | null;
+  service: string;
+  plan: string;
+  expires_at: string | null;
+  auto_renew: boolean;
+  cancel_deadline: string | null;
+  price: number | null;
+  period: string;
+};
+
+export type StatRow = {
+  label: string;
+  games: number;
+  finished: number;
+  remaining: number;
+  hours_remaining: number;
+  remaining_without_hours: number;
+  installed: number;
+};
+
+export type Stats = {
+  total: StatRow;
+  finished_pct: number;
+  by_platform: StatRow[];
+  by_modality: StatRow[];
+  by_account: StatRow[];
+};
+
+export type Meta = Record<string, string[]>;
+
+export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", ...init?.headers },
+    cache: "no-store",
+  });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body as T;
+}
+
+export const save = <T,>(resource: Resource, id: number | null, data: unknown) =>
+  api<T>(id ? `${resource}/${id}` : resource, {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(data),
+  });
+
+export const patch = <T,>(resource: Resource, id: number, data: unknown) =>
+  api<T>(`${resource}/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+
+export const remove = (resource: Resource, id: number) =>
+  api<void>(`${resource}/${id}`, { method: "DELETE" });
+
+const hoursFmt = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const fmtHours = (h: number | null | undefined) => (h == null ? "—" : `${hoursFmt.format(h)} h`);
+
+export const fmtDate = (iso: string | null, withTime = true) =>
+  iso
+    ? new Date(iso).toLocaleString("pt-BR", {
+        dateStyle: "short",
+        ...(withTime ? { timeStyle: "short" } : {}),
+        timeZone: "America/Sao_Paulo",
+      })
+    : "—";
+
+export const fmtMoney = (v: number | null) =>
+  v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+export const daysUntil = (iso: string | null) =>
+  iso ? Math.floor((new Date(iso).getTime() - Date.now()) / 86_400_000) : null;

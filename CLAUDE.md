@@ -34,6 +34,7 @@ Arquivo de referência: [`.env.example`](.env.example)
 │   │   ├── samba.yml           # Compartilhamento de rede SMB
 │   │   └── samba/config.yml    # Usuários e shares do Samba
 │   ├── apps/
+│   │   ├── inventario.yml      # Inventário de jogos (API Go + web Next.js)
 │   │   ├── qbittorrent.yml     # Cliente torrent
 │   │   └── rdtclient.yml       # Real-Debrid client
 │   └── media/
@@ -43,7 +44,11 @@ Arquivo de referência: [`.env.example`](.env.example)
 │       ├── maloja.yml          # Scrobbling server (Last.fm alternativo)
 │       └── scrobbler.yml       # multi-scrobbler (agrega fontes → Maloja)
 └── apps/
+<<<<<<< HEAD
     ├── tga/                    # Bolão do The Game Awards (web = Next.js, bff = Go; ver apps/tga/README.md)
+=======
+    ├── inventario/             # App próprio: backend/ (Go), frontend/ (Next.js), seed/ (fora do git)
+>>>>>>> 237cb03 (feat: add inventario app (Go API + Next.js) replacing the games spreadsheet)
     └── remotes/                # Apps externos clonados via sync.sh
         ├── remotes.conf        # Lista de repos git a clonar
         └── sync.sh             # Script de clone/pull dos remotes
@@ -66,13 +71,18 @@ Arquivo de referência: [`.env.example`](.env.example)
 | gamesontherocks | nginx:alpine | 8077 | Serve `$STORAGE/gamesontherocks` (acervo do podcast); povoado por `download.sh` |
 | maloja | krateng/maloja | 42010 | Dados em `$STORAGE/mljdata` |
 | scrobbler | foxxmd/multi-scrobbler | 9078 | Agrega fontes e envia para Maloja |
+<<<<<<< HEAD
 | tga-web / tga-bff | build local (`apps/tga/`) | 3100 / 3101 | Bolão do TGA; usa o banco `tga` do postgres; `tga.<domínio>` |
+=======
+| inventario-api | build `apps/inventario/backend` | 8079 | API Go do inventário de jogos; banco `inventario` no postgres; doc em `GET /api` |
+| inventario-web | build `apps/inventario/frontend` | 3080 | Front Next.js; proxy `/api/*` → API com `INVENTARIO_API_KEY` |
+>>>>>>> 237cb03 (feat: add inventario app (Go API + Next.js) replacing the games spreadsheet)
 
 ## Nginx — templates de virtual hosts
 
 Cada serviço exposto externamente tem um arquivo `.conf.template` em `services/infra/nginx/templates/`. As variáveis `${SERVER_DOMAIN}` e `${SERVER_LOCAL_IP}` são injetadas via env no container nginx.
 
-Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `tga`.
+Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `inventario`.
 
 ## Apps remotos (`apps/remotes/`)
 

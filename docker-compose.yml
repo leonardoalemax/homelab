@@ -18,6 +18,7 @@ include:
     - ./services/apps/sharkord.yml
     - ./services/apps/tga.yml
     - ./services/apps/github-mcp.yml
+    - ./services/apps/inventario.yml
     - ./services/infra/filebrowser.yml
     - ./apps/remotes/cfnview/.homelab/service.yml
     - ./apps/remotes/neo-shadaloo/.homelab/service.yml

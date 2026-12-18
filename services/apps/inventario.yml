@@ -1,0 +1,32 @@
+name: base
+
+services:
+    inventario-api:
+        build: ../../apps/inventario/backend
+        container_name: ${PREFIX}-inventario-api
+        environment:
+            # Mesmo usuário/senha do services/infra/postgres.yml. O banco
+            # "inventario" é criado pela própria API se ainda não existir.
+            - DATABASE_URL=postgres://postgres:postgres@postgres:5432/inventario?sslmode=disable
+            - API_KEY=${INVENTARIO_API_KEY}
+            # Importado só quando a tabela de jogos está vazia (primeira subida).
+            - SEED_FILE=/seed/seed.json
+        volumes:
+            - ../../apps/inventario/seed:/seed:ro
+        ports:
+            - 8079:8080
+        depends_on:
+            - postgres
+        restart: unless-stopped
+
+    inventario-web:
+        build: ../../apps/inventario/frontend
+        container_name: ${PREFIX}-inventario-web
+        environment:
+            - BACKEND_URL=http://inventario-api:8080
+            - API_KEY=${INVENTARIO_API_KEY}
+        ports:
+            - 3080:3000
+        depends_on:
+            - inventario-api
+        restart: unless-stopped

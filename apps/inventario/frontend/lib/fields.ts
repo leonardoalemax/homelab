@@ -1,0 +1,76 @@
+import type { Resource } from "./api";
+
+export type FieldKind = "text" | "textarea" | "number" | "bool" | "list" | "date" | "url" | "suggest";
+
+export type Field = {
+  name: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  /** chave de /api/meta usada para sugestões (suggest/list) */
+  options?: string;
+  help?: string;
+  /** ocupa a linha inteira no grid do formulário */
+  wide?: boolean;
+};
+
+export const FIELDS: Record<Resource, Field[]> = {
+  games: [
+    { name: "title", label: "Título", kind: "text", required: true, wide: true },
+    { name: "store", label: "Loja", kind: "suggest", options: "stores", required: true },
+    { name: "modality", label: "Modalidade", kind: "suggest", options: "modalities" },
+    { name: "type", label: "Tipo", kind: "suggest", options: "types" },
+    { name: "hours_to_beat", label: "Tempo pra terminar (h)", kind: "number" },
+    { name: "platforms", label: "Console", kind: "list", options: "platforms", wide: true },
+    { name: "accounts", label: "Conta", kind: "list", options: "accounts", wide: true },
+    { name: "installed", label: "Instalado", kind: "bool" },
+    { name: "finished", label: "Terminado", kind: "bool" },
+    { name: "cover_url", label: "URL da capa", kind: "url", wide: true },
+    { name: "notes", label: "Observação", kind: "textarea", wide: true },
+  ],
+  accounts: [
+    { name: "name", label: "Conta", kind: "text", required: true },
+    { name: "platform", label: "Plataforma", kind: "suggest", options: "account_platforms" },
+    { name: "email", label: "E-mail", kind: "text", wide: true },
+    { name: "is_primary", label: "Conta principal", kind: "bool" },
+    { name: "avatar_url", label: "URL da imagem", kind: "url", wide: true },
+    { name: "notes", label: "Observação", kind: "textarea", wide: true },
+  ],
+  consoles: [
+    { name: "name", label: "Nome do console", kind: "text", required: true },
+    { name: "device", label: "Dispositivo", kind: "suggest", options: "devices" },
+    { name: "serial", label: "Número de série", kind: "text" },
+    { name: "last_update", label: "Última atualização", kind: "date" },
+    { name: "console_users", label: "Usuários no console", kind: "list", wide: true },
+    { name: "accounts", label: "Contas vinculadas", kind: "list", options: "accounts", wide: true },
+    { name: "shares_virtual_cards", label: "Compartilha cartões virtuais", kind: "bool" },
+    { name: "image_url", label: "URL da imagem", kind: "url", wide: true },
+  ],
+  subscriptions: [
+    { name: "service", label: "Serviço", kind: "suggest", options: "services", required: true },
+    { name: "account", label: "Conta", kind: "suggest", options: "accounts", required: true },
+    { name: "plan", label: "Plano", kind: "text", wide: true },
+    { name: "expires_at", label: "Vence em", kind: "date" },
+    { name: "cancel_deadline", label: "Prazo pra desativar renovação", kind: "date" },
+    { name: "price", label: "Valor (R$)", kind: "number" },
+    { name: "period", label: "Período", kind: "text", help: "ex.: 365 dias, 3 meses" },
+    { name: "auto_renew", label: "Renovação automática", kind: "bool" },
+    { name: "image_url", label: "URL da imagem", kind: "url", wide: true },
+  ],
+};
+
+export const LABELS: Record<Resource, { one: string; many: string; path: string; novo: string }> = {
+  games: { one: "jogo", many: "Jogos", path: "/jogos", novo: "Novo jogo" },
+  accounts: { one: "conta", many: "Contas", path: "/contas", novo: "Nova conta" },
+  consoles: { one: "console", many: "Consoles", path: "/consoles", novo: "Novo console" },
+  subscriptions: { one: "assinatura", many: "Assinaturas", path: "/assinaturas", novo: "Nova assinatura" },
+};
+
+export function emptyRecord(resource: Resource): Record<string, unknown> {
+  const rec: Record<string, unknown> = {};
+  for (const f of FIELDS[resource]) {
+    rec[f.name] = f.kind === "bool" ? false : f.kind === "list" ? [] : f.kind === "number" || f.kind === "date" ? null : "";
+  }
+  if (resource === "games") Object.assign(rec, { type: "Digital", modality: "Licença" });
+  return rec;
+}
