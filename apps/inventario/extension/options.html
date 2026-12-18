@@ -11,6 +11,10 @@
   button { margin-top: 14px; padding: 8px 14px; border-radius: 6px; border: 0; background: #4f7cff; color: #fff; cursor: pointer; }
   #msg { margin-top: 12px; font-size: 13px; }
   .ok { color: #5fd38d; } .err { color: #ff7a7a; }
+  h2 { font-size: 13px; margin: 20px 0 8px; color: #9aa3b2; font-weight: 600; }
+  .links { display: grid; gap: 8px; }
+  .links a { display: block; padding: 9px 12px; border-radius: 6px; background: #1c1f26; border: 1px solid #2c313c; color: #e6e8ee; text-decoration: none; }
+  .links a:hover { border-color: #4f7cff; }
   p { color: #9aa3b2; font-size: 12px; line-height: 1.5; }
 </style>
 </head>
@@ -24,7 +28,12 @@
     <button type="submit">Salvar e testar</button>
   </form>
   <div id="msg"></div>
-  <p>Depois abra <b>library.playstation.com</b> (aba Purchased) ou o <b>histórico de compras do eShop</b> em ec.nintendo.com: a janela de sync aparece no canto da página.</p>
+  <h2>Sincronizar</h2>
+  <div class="links">
+    <a href="https://library.playstation.com/recently-purchased" target="_blank">PSN · Game Library</a>
+    <a href="https://accounts.nintendo.com/portal/vgcs" target="_blank">Nintendo · Cartões de jogo virtuais</a>
+  </div>
+  <p>A janela de sync aparece no canto da página. Use a conta certa logada em cada site.</p>
   <script src="options.js"></script>
 </body>
 </html>

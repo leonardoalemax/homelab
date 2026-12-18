@@ -80,64 +80,49 @@ window.INVENTARIO_SOURCES = [
     },
   },
   {
+    // Cartões de jogo virtuais (accounts.nintendo.com/portal/vgcs): a página
+    // pede todos os cartões de uma vez (getVgcsVgcs, limit 300) na GraphQL
+    // da Nintendo; a extensão só lê essa resposta.
     id: "nintendo",
     label: "Nintendo",
     store: "Nintendo eShop",
     accountPlatform: "Nintendo",
-    match: () => location.hostname === "ec.nintendo.com",
-    hint: "Abra o Histórico de compras (Minha conta → Histórico de compras) e espere a lista carregar.",
+    match: () => location.hostname === "accounts.nintendo.com" && location.pathname.startsWith("/portal/vgcs"),
+    hint: "Esperando a lista de cartões de jogo virtuais carregar… (se não vier, recarregue a página)",
     autoCollect: false,
     onResponse(url, data, st) {
-      if (/transaction|purchase|history/i.test(url) && deep.arrays(data, ["title", "name"]).length) {
+      const v = data?.data?.account?.vgc?.vgcViewsV2;
+      if (v?.views) {
+        st.views = v.views;
+        st.total = v.offsetInfo?.total;
         st.listUrl = url;
-        st.lastData = data;
       }
-      st.profile.name ||= deep.find(data, /^(nickname|nick_name)$/i);
-      st.profile.avatar ||= deep.find(data, /^(mii_?image_?url|thumbnail_?url|avatar_?url)$/i, isURL);
+      // apelido e avatar ficam no cabeçalho da página
+      const btn = document.querySelector('header [role="button"].user, header .user[aria-label]');
+      if (btn) {
+        st.profile.name ||= (btn.getAttribute("aria-label") || btn.innerText).trim();
+        st.profile.avatar ||= btn.querySelector('img[src*="cdn-mii"]')?.src;
+      }
     },
-    ready: (st) => Boolean(st.listUrl),
-    async collect(st, fetchAll) {
-      if (!st.listUrl) throw new Error(this.hint);
-      // paginação por offset/limit, se a URL tiver; senão usa só o que a página carregou
-      const first = new URL(st.listUrl);
-      const total = Number(deep.find(st.lastData, /^(total|total_count|totalCount)$/, () => true) ?? st.lastData?.total);
-      const limit = Number(first.searchParams.get("limit") || 0);
-      let pages = [st.lastData];
-      if (limit && first.searchParams.has("offset")) {
-        const urls = [];
-        const max = Number.isFinite(total) && total > 0 ? total : limit * 50;
-        for (let off = 0; off < max; off += limit) {
-          const u = new URL(first);
-          u.searchParams.set("offset", String(off));
-          urls.push(u.href);
-        }
-        pages = [];
-        for (const u of urls) {
-          const [p] = await fetchAll([u]);
-          const items = deep.arrays(p, ["title", "name"]).flat();
-          if (!items.length) break;
-          pages.push(p);
-        }
-      }
-      st.rawItems = pages.flatMap((p) => deep.arrays(p, ["title", "name"]).flat());
+    ready: (st) => Boolean(st.views),
+    async collect(st) {
+      if (!st.views) throw new Error(this.hint);
       const seen = new Set();
       const out = [];
-      for (const it of st.rawItems) {
-        const kind = String(it.content_type || it.contentType || it.type || "");
-        // DLC, pacotes de itens, pontos, assinatura do Online: fora
-        if (/aoc|dlc|add.?on|consumable|ticket|point|subscription|membership|nso|bundle_item/i.test(kind)) continue;
-        if (/^(nintendo switch online|my nintendo|nintendo eshop card)/i.test(it.title || it.name || "")) continue;
-        const title = cleanTitle(it.title || it.name);
+      for (const v of st.views) {
+        const title = cleanTitle(v.applicationName || "");
         if (!title || seen.has(title.toLowerCase())) continue;
         seen.add(title.toLowerCase());
-        const device = String(it.device_type || it.deviceType || it.platform || "");
-        const platforms = [/bee|switch ?2/i.test(device) || /switch 2 edition/i.test(title) ? "Switch 2" : "Switch"];
-        const raw = it.amount?.raw_value ?? it.amount?.rawValue ?? it.price?.raw_value;
-        let modality = "Licença";
-        if (DEMO_RE.test(title) || /demo/i.test(kind)) modality = "Demo";
-        else if (raw !== undefined && Number(raw) === 0) modality = "Free to play";
-        out.push({ title, platforms, modality, cover_url: it.image_url || it.imageUrl || it.icon_url || "" });
+        const sw2 = v.apparentPlatform === "OUNCE" || /switch 2 edition/i.test(title);
+        out.push({
+          title,
+          platforms: [sw2 ? "Switch 2" : "Switch"],
+          modality: DEMO_RE.test(title) ? "Demo" : "Licença",
+          cover_url: (v.icon?.upgradedIconUrl || v.icon?.url || "").replace("${size}", "256"),
+          skip: APP_RE.test(title) ? "app" : undefined,
+        });
       }
+      if (st.total && st.total > st.views.length) st.warning = `A página trouxe ${st.views.length} de ${st.total} cartões; role a lista e recarregue.`;
       return out;
     },
   },

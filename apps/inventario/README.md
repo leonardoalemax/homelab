@@ -49,7 +49,7 @@ e jogos free to play que você só jogou não entram.
 ## PSN e Nintendo (extensão do Chrome)
 
 A pasta [`extension/`](extension/README.md) tem uma extensão que abre uma janela
-na Game Library da PSN e no histórico de compras do eShop, lê a biblioteca da
+na Game Library da PSN e nos cartões de jogo virtuais da Nintendo, lê a biblioteca da
 conta logada e sincroniza pelo `POST /api/import/library`. Instalação e uso no
 README dela.
 

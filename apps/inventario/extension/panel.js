@@ -214,6 +214,7 @@
     if (st.games && !st.busy) {
       const g = classify();
       html += `<p>${st.games.length - g.skip.length} jogos na ${esc(source.label)}.</p>`;
+      if (st.warning) html += `<p class="err">${esc(st.warning)}</p>`;
       if (g.novo.length) html += `<details open><summary><b>${g.novo.length}</b> novos no inventário</summary>${list(g.novo, true)}</details>`;
       if (g.conta.length) html += `<details ${g.novo.length ? "" : "open"}><summary><b>${g.conta.length}</b> já cadastrados — ganham esta conta/console</summary>${list(g.conta, true)}</details>`;
       if (g.skip.length) html += `<details><summary class="muted">${g.skip.length} apps ignorados (Netflix, YouTube…)</summary>${list(g.skip, false)}</details>`;

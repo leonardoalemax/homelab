@@ -6,7 +6,7 @@
   window.__inventarioHook = true;
 
   const ORIGIN = location.origin;
-  const watched = (url) => /web\.np\.playstation\.com\/api\/graphql|ec\.nintendo\.com\/api\//.test(url);
+  const watched = (url) => /web\.np\.playstation\.com\/api\/graphql|savanna\.srv\.nintendo\.net\/graphql/.test(url);
   const emit = (url, data) => window.postMessage({ __inventario: "response", url: String(url), data }, ORIGIN);
 
   const origFetch = window.fetch;

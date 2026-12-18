@@ -19,9 +19,9 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
 - **PSN:** abra <https://library.playstation.com/recently-purchased>. A janela
   aparece no canto inferior direito e já lê a biblioteca inteira (todas as
   páginas, PS4 e PS5).
-- **Nintendo:** abra o histórico de compras do eShop em
-  <https://ec.nintendo.com/my/transactions/1> e espere a lista carregar. A
-  extensão percorre as páginas seguintes sozinha.
+- **Nintendo:** abra os cartões de jogo virtuais em
+  <https://accounts.nintendo.com/portal/vgcs>. A janela lê a lista assim que a
+  página carrega (a própria página pede todos os cartões de uma vez).
 
 Na janela:
 
@@ -45,8 +45,8 @@ Na janela:
 | `options.*`     | URL e chave da API |
 
 A PSN usa a GraphQL `getPurchasedGameList` (hash fixo como reserva, mas a URL
-que a própria página usa tem prioridade). A Nintendo é lida de forma tolerante
-(qualquer resposta de `ec.nintendo.com/api/...` com lista de títulos); se o
-formato mudar, ajuste `sources.js`.
+que a própria página usa tem prioridade). A Nintendo usa a resposta da GraphQL `getVgcsVgcs`
+(`wb.lp1.savanna.srv.nintendo.net/graphql`) que a página de cartões de jogo
+virtuais faz: `apparentPlatform` `NX` vira Switch e `OUNCE` vira Switch 2.
 
-Observação: o eShop só mostra compras digitais. Cartuchos continuam manuais.
+Os links para as duas páginas ficam no popup da extensão (clique no ícone).
