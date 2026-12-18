@@ -251,12 +251,29 @@ const statCols = `
 	count(*) FILTER (WHERE installed)::int AS installed,
 	count(*) FILTER (WHERE abandoned AND NOT finished)::int AS abandoned`
 
+// backlogGroups agrupa o backlog como a tela mostra: itens da coleção ligados
+// ao mesmo jogo do IGDB (ex.: a versão de PS4 e a de Switch) contam como um
+// jogo só. grp traz cada item com a chave k do seu grupo; bg traz um registro
+// por grupo, com o status somado (terminado/instalado se algum item estiver,
+// abandonado se algum estiver e nenhum foi terminado; horas = a maior).
+const backlogGroups = `WITH grp AS (
+	SELECT coalesce('igdb:' || igdb_id, 'id:' || id) AS k, * FROM games WHERE backlog
+), bg AS (
+	SELECT k,
+	       bool_or(finished) AS finished,
+	       bool_or(abandoned) AND NOT bool_or(finished) AS abandoned,
+	       bool_or(installed) AS installed,
+	       max(hours_to_beat) AS hours_to_beat,
+	       bool_or(modality = 'Licença') AS licensed
+	FROM grp GROUP BY k
+) `
+
 // stats reproduz a aba "dashboard" da planilha. Totais e plataformas contam só
 // "Licença" (free to play e demos ficam de fora); jogo em mais de um console
-// conta em cada um. Só entram os jogos do backlog.
+// conta em cada um. Só entram os jogos do backlog, um por jogo do IGDB.
 func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	total, err := one[statRow](ctx, s.db, "SELECT 'Licença' AS label,"+statCols+" FROM games WHERE backlog AND modality = 'Licença'")
+	total, err := one[statRow](ctx, s.db, backlogGroups+"SELECT 'Licença' AS label,"+statCols+" FROM bg WHERE licensed")
 	if err != nil {
 		reply(w, nil, err)
 		return
@@ -274,9 +291,16 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		out, err = pgx.CollectRows(rows, pgx.RowToStructByName[statRow])
 		return out
 	}
-	byPlatform := collect("SELECT p AS label," + statCols + " FROM games, unnest(platforms) p WHERE backlog AND modality = 'Licença' GROUP BY p ORDER BY p")
-	byModality := collect("SELECT modality AS label," + statCols + " FROM games WHERE backlog GROUP BY modality ORDER BY count(*) DESC")
-	byAccount := collect("SELECT a AS label," + statCols + " FROM games, unnest(accounts) a WHERE backlog AND modality = 'Licença' GROUP BY a ORDER BY a")
+	// cada grupo conta uma vez por console/modalidade/conta que algum item dele tem
+	byPlatform := collect(backlogGroups + "SELECT p AS label," + statCols + ` FROM bg
+		JOIN (SELECT DISTINCT k, unnest(platforms) AS p FROM grp WHERE modality = 'Licença') x USING (k)
+		GROUP BY p ORDER BY p`)
+	byModality := collect(backlogGroups + "SELECT modality AS label," + statCols + ` FROM bg
+		JOIN (SELECT DISTINCT k, modality FROM grp) x USING (k)
+		GROUP BY modality ORDER BY count(*) DESC`)
+	byAccount := collect(backlogGroups + "SELECT a AS label," + statCols + ` FROM bg
+		JOIN (SELECT DISTINCT k, unnest(accounts) AS a FROM grp WHERE modality = 'Licença') x USING (k)
+		GROUP BY a ORDER BY a`)
 	var collection, outside int
 	if err == nil {
 		err = s.db.QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE NOT backlog) FROM games").Scan(&collection, &outside)

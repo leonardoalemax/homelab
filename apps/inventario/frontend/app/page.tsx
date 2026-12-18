@@ -26,7 +26,7 @@ export default function Dashboard() {
         <Card label="Jogos que faltam sem tempo informado" value={s.total.remaining_without_hours} />
       </section>
       <p className="muted small">
-        Contas só com os jogos do backlog.
+        Contas só com os jogos do backlog; itens da coleção ligados ao mesmo jogo do IGDB contam como um jogo só.
         {s.not_in_backlog ? (
           <>
             {" "}

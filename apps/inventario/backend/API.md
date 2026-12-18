@@ -88,6 +88,7 @@ Filtro: `account`.
 ## Outros
 
     GET  /api/stats    resumo (igual à aba dashboard): totais só de "Licença", por plataforma, modalidade e conta.
+                       Itens ligados ao mesmo jogo do IGDB contam como um jogo (status somado, como no backlog).
                        Só jogos do backlog ("collection" e "not_in_backlog" dão o tamanho da coleção
                        e quantos estão fora do backlog); abandonados não entram em "remaining" nem nas horas
     GET  /api/meta     valores distintos já usados (plataformas, lojas, contas...)
