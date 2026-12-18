@@ -239,3 +239,9 @@ input[type="checkbox"].abandon { accent-color: var(--bad); }
 .igdb-info { flex: 1; min-width: 0; }
 .igdb-name { font-weight: 600; }
 .nowrap { white-space: nowrap; }
+
+/* backlog: itens da coleção agrupados pelo jogo do IGDB */
+.games tr.group-open td { border-bottom-color: transparent; }
+.games tr.group-item td { background: var(--panel-2); font-size: 13px; }
+.games tr.group-item td:nth-child(2) { padding-left: 28px; }
+.games tr.group-item .thumb { opacity: .85; }

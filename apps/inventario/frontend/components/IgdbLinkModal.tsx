@@ -24,8 +24,21 @@ const searchText = (t: string) =>
     .replace(/\s*[-–—:(]?\s*(ps4\s*(&|and|e)\s*ps5|ps5\s*(&|and|e)\s*ps4|ps4|ps5)\s*\)?\s*$/i, "")
     .trim();
 
-/** Modal que busca o jogo no IGDB e liga o escolhido ao jogo do inventário. */
-export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose: () => void; onLinked: (g: Game) => void }) {
+/**
+ * Modal que busca o jogo no IGDB e liga o escolhido ao jogo do inventário.
+ * others: outros itens da coleção do mesmo grupo do backlog, ligados junto.
+ */
+export function IgdbLinkModal({
+  game,
+  others = [],
+  onClose,
+  onLinked,
+}: {
+  game: Game;
+  others?: Game[];
+  onClose: () => void;
+  onLinked: (g: Game) => void;
+}) {
   const [q, setQ] = useState(searchText(game.title).toLowerCase());
   const [results, setResults] = useState<Result[] | null>(null);
   const [offline, setOffline] = useState<string | null>(null);
@@ -52,8 +65,10 @@ export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose
     setBusy(igdbId == null ? "unlink" : String(igdbId));
     setError(null);
     try {
-      const updated = await api<Game>(`games/${game.id}/igdb`, { method: "PUT", body: JSON.stringify({ igdb_id: igdbId }) });
-      onLinked(updated);
+      for (const g of [game, ...others]) {
+        const updated = await api<Game>(`games/${g.id}/igdb`, { method: "PUT", body: JSON.stringify({ igdb_id: igdbId }) });
+        onLinked(updated);
+      }
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -78,6 +93,7 @@ export function IgdbLinkModal({ game, onClose, onLinked }: { game: Game; onClose
         </div>
         <p className="muted small">
           <strong>{game.title}</strong> · {game.platforms.join(", ")}
+          {others.length ? ` (+ ${others.length} ${others.length === 1 ? "item" : "itens"} da coleção: ${others.map((o) => o.title).join(", ")})` : null}
           {game.igdb_id ? (
             <>
               {" "}
