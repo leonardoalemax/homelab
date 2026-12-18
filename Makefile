@@ -1,4 +1,4 @@
-.PHONY: sync-remotes inventario-import
+.PHONY: sync-remotes inventario-import inventario-steam
 
 INVENTARIO_URL ?= http://localhost:8079
 
@@ -12,3 +12,8 @@ inventario-import:
 	curl -fsS -X POST "$(INVENTARIO_URL)/api/import" \
 		-H "Authorization: Bearer $$KEY" -H "Content-Type: application/json" \
 		--data-binary @apps/inventario/seed/seed.json; echo
+
+# Importa/atualiza a biblioteca da Steam (usa STEAM_API_KEY e STEAM_IDS do container da API).
+inventario-steam:
+	@KEY="$${INVENTARIO_API_KEY:-$$(grep -s '^INVENTARIO_API_KEY=' .env | cut -d= -f2-)}"; \
+	curl -fsS -X POST "$(INVENTARIO_URL)/api/import/steam" -H "Authorization: Bearer $$KEY"; echo

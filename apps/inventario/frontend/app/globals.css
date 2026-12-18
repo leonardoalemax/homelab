@@ -48,6 +48,7 @@ h2 { font-size: 16px; margin: 32px 0 8px; color: var(--muted); font-weight: 600;
 .small { font-size: 12px; }
 .error { color: var(--bad); background: rgba(239, 93, 93, .1); padding: 8px 12px; border-radius: 6px; }
 .warn { color: var(--warn); }
+.notice { color: var(--ok); background: rgba(60, 207, 145, .1); padding: 8px 12px; border-radius: 6px; }
 .bad { color: var(--bad); }
 
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -93,6 +94,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px; margin: 1px 4px 1px 0; background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
 .p-ps4, .p-ps5 { border-color: var(--ps); color: #9db8ff; }
 .p-switch, .p-switch-2 { border-color: var(--nin); color: #ff9b97; }
+.p-pc { border-color: #8f98a0; color: #c7d5e0; }
 .m-licenca { color: var(--ok); }
 .m-demo { color: var(--muted); }
 .m-free-to-play { color: var(--warn); }
@@ -109,6 +111,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar.psn { border-color: var(--ps); }
 .avatar.nintendo { border-color: var(--nin); }
+.avatar.steam { border-color: #66c0f4; }
 
 /* cabeçalho ordenável */
 .table th.sortable { padding: 0; }

@@ -11,6 +11,9 @@ services:
             - API_KEY=${INVENTARIO_API_KEY}
             # Importado só quando a tabela de jogos está vazia (primeira subida).
             - SEED_FILE=/seed/seed.json
+            # Importação da Steam (opcional): chave da Web API e SteamID64 separados por vírgula
+            - STEAM_API_KEY=${INVENTARIO_STEAM_API_KEY:-}
+            - STEAM_IDS=${INVENTARIO_STEAM_IDS:-}
         volumes:
             - ../../apps/inventario/seed:/seed:ro
         ports:

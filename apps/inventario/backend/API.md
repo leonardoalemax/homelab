@@ -81,6 +81,9 @@ Filtro: `account`.
                        Ignora escondidos (contados à parte em "hidden"); abandonados não entram em "remaining" nem nas horas
     GET  /api/meta     valores distintos já usados (plataformas, lojas, contas...)
     POST /api/import   {"accounts":[...],"consoles":[...],"subscriptions":[...],"games":[...]} — upsert de tudo
+    POST /api/import/steam   importa a biblioteca da Steam (STEAM_API_KEY + STEAM_IDS no servidor, ou
+                       corpo {"steam_ids":["7656119..."]}). Jogos entram com store "Steam" e console "PC";
+                       não mexe em terminado/abandonado/escondido/horas e soma a conta à lista do jogo
 
 ## Exemplos
 

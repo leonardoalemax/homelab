@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { fmtHours, patch, type Account, type Game } from "@/lib/api";
-import { useFetch, useMeta } from "@/lib/hooks";
+import { api, fmtHours, patch, type Account, type Game, type Meta } from "@/lib/api";
+import { useFetch } from "@/lib/hooks";
 import { rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
@@ -33,7 +33,8 @@ export function GamesList() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const meta = useMeta();
+  const metaFetch = useFetch<Meta>("meta");
+  const meta = metaFetch.data ?? {};
   // Tudo que define a lista mora na URL: filtros, ordenação e a vista (view=capas).
   const view = params.get("view") === "capas" ? "grid" : "table";
   const urlQ = params.get("q") ?? "";
@@ -45,8 +46,26 @@ export function GamesList() {
     return p.toString();
   }, [params]);
 
-  const { data: games, setData, error, loading } = useFetch<Game[]>(`games${query ? `?${query}` : ""}`);
-  const accounts = useFetch<Account[]>("accounts").data;
+  const { data: games, setData, error, loading, reload } = useFetch<Game[]>(`games${query ? `?${query}` : ""}`);
+  const accountsFetch = useFetch<Account[]>("accounts");
+  const accounts = accountsFetch.data;
+
+  // Importação da Steam (botão só aparece com STEAM_API_KEY e STEAM_IDS no backend)
+  const steamEnabled = meta.integrations?.includes("steam");
+  const [steamStatus, setSteamStatus] = useState<{ busy?: boolean; msg?: string; error?: boolean }>({});
+  async function importSteam() {
+    setSteamStatus({ busy: true, msg: "Buscando sua biblioteca na Steam…" });
+    try {
+      const res = await api<{ accounts: { account: string; games: number; created: number; updated: number }[] }>("import/steam", { method: "POST" });
+      const msg = res.accounts.map((a) => `${a.account}: ${a.games} jogos (${a.created} novos, ${a.updated} atualizados)`).join(" · ");
+      setSteamStatus({ msg: `Steam importada. ${msg}` });
+      reload();
+      accountsFetch.reload();
+      metaFetch.reload();
+    } catch (e) {
+      setSteamStatus({ msg: (e as Error).message, error: true });
+    }
+  }
   const accountByName = useMemo(() => new Map((accounts ?? []).map((a) => [a.name, a])), [accounts]);
 
   // lembra a URL atual para o formulário e o menu voltarem com os mesmos filtros
@@ -160,11 +179,17 @@ export function GamesList() {
               Escondidos ({hiddenCount})
             </button>
           )}
+          {steamEnabled && !showingHidden ? (
+            <button type="button" className="btn" onClick={importSteam} disabled={steamStatus.busy}>
+              {steamStatus.busy ? "Importando…" : "Importar da Steam"}
+            </button>
+          ) : null}
           <Link className="btn primary" href="/jogos/novo">
             + Novo jogo
           </Link>
         </div>
       </div>
+      {steamStatus.msg && !steamStatus.busy ? <p className={steamStatus.error ? "error" : "notice"}>{steamStatus.msg}</p> : null}
       {showingHidden ? (
         <p className="muted small">Estes jogos não aparecem na lista nem contam no dashboard. Use “Mostrar” para trazê-los de volta.</p>
       ) : null}

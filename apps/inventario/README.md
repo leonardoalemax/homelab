@@ -31,6 +31,21 @@ seed é ignorado. Para reimportar por cima (upsert, não apaga nada):
 make inventario-import INVENTARIO_URL=http://<servidor>:8079
 ```
 
+## Steam
+
+A biblioteca da Steam entra pela Web API oficial (botão "Importar da Steam" na
+lista de jogos, ou `make inventario-steam INVENTARIO_URL=...`). Precisa de:
+
+1. Uma chave em <https://steamcommunity.com/dev/apikey> → `INVENTARIO_STEAM_API_KEY`.
+2. O SteamID64 de cada conta (17 dígitos, aparece em steamid.io) → `INVENTARIO_STEAM_IDS`,
+   separados por vírgula.
+3. "Detalhes de jogos" públicos na privacidade do perfil Steam; senão a Steam
+   devolve a biblioteca vazia e a importação avisa.
+
+Pode rodar quantas vezes quiser: só cria os jogos novos e atualiza conta/console,
+sem mexer no que você marcou. A Steam não informa tempo pra terminar (fica vazio),
+e jogos free to play que você só jogou não entram.
+
 ## Para a IA preencher
 
 Leia `GET http://<servidor>:8079/api` (é o [API.md](backend/API.md)). Resumo:

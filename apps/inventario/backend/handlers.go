@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/meta", s.meta)
 	mux.HandleFunc("POST /api/import", s.importAll)
+	mux.HandleFunc("POST /api/import/steam", s.importSteam)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")
 	resource[Console](mux, s, "consoles")
@@ -209,6 +211,10 @@ func (s *server) meta(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out[k] = vals
+	}
+	out["integrations"] = []string{}
+	if os.Getenv("STEAM_API_KEY") != "" && len(steamIDs()) > 0 {
+		out["integrations"] = append(out["integrations"], "steam")
 	}
 	reply(w, out, nil)
 }
