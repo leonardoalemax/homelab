@@ -25,6 +25,8 @@ export const FIELDS: Record<Resource, Field[]> = {
     { name: "accounts", label: "Conta", kind: "list", options: "accounts", wide: true },
     { name: "installed", label: "Instalado", kind: "bool" },
     { name: "finished", label: "Terminado", kind: "bool" },
+    { name: "abandoned", label: "Abandonado", kind: "bool" },
+    { name: "hidden", label: "Escondido (fora da lista e do dashboard)", kind: "bool" },
     { name: "cover_url", label: "URL da capa", kind: "url", wide: true },
     { name: "notes", label: "Observação", kind: "textarea", wide: true },
   ],

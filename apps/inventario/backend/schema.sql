@@ -58,5 +58,9 @@ CREATE TABLE IF NOT EXISTS games (
     UNIQUE (title, store)
 );
 
+-- adicionadas depois da primeira versão (o schema roda a cada subida)
+ALTER TABLE games ADD COLUMN IF NOT EXISTS abandoned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS hidden    BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);

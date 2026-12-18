@@ -19,15 +19,22 @@ export default function Dashboard() {
       <section className="cards">
         <Card label="Total de jogos (só licença)" value={s.total.games} />
         <Card label="Terminados" value={s.total.finished} />
+        <Card label="Abandonados" value={s.total.abandoned} />
         <Card label="Faltam terminar" value={s.total.remaining} />
         <Card label="% terminados" value={`${s.finished_pct.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`} />
         <Card label="Horas pra terminar os que faltam" value={fmtHours(s.total.hours_remaining)} />
         <Card label="Jogos que faltam sem tempo informado" value={s.total.remaining_without_hours} />
       </section>
+      {s.hidden ? (
+        <p className="muted small">
+          {s.hidden} {s.hidden === 1 ? "jogo escondido não entra" : "jogos escondidos não entram"} nestas contas ·{" "}
+          <Link href="/jogos?hidden=true">ver escondidos</Link>
+        </p>
+      ) : null}
 
       <StatTable
         title="Por plataforma (só licença)"
-        note="Jogos que rodam em mais de um console contam em cada um deles. Free to play e demos ficam de fora."
+        note="Jogos que rodam em mais de um console contam em cada um deles. Free to play e demos ficam de fora. Abandonados não contam em “Faltam” nem nas horas."
         rows={s.by_platform}
         link={(r) => `/jogos?platform=${encodeURIComponent(r.label)}&modality=Licença`}
       />
@@ -87,6 +94,7 @@ function StatTable({ title, note, rows, link }: { title: string; note?: string; 
             <th></th>
             <th className="num">Jogos</th>
             <th className="num">Terminados</th>
+            <th className="num">Abandonados</th>
             <th className="num">Faltam</th>
             <th className="num">Horas pra terminar</th>
             <th className="progress-col">Progresso</th>
@@ -100,6 +108,7 @@ function StatTable({ title, note, rows, link }: { title: string; note?: string; 
               </td>
               <td className="num">{r.games}</td>
               <td className="num">{r.finished}</td>
+              <td className="num">{r.abandoned}</td>
               <td className="num">{r.remaining}</td>
               <td className="num">{fmtHours(r.hours_remaining)}</td>
               <td className="progress-col">

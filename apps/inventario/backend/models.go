@@ -126,28 +126,31 @@ func (Subscription) filters(r *http.Request) ([]string, []any) {
 func (Subscription) orderBy(*http.Request) string { return "expires_at NULLS LAST, id" }
 
 type Game struct {
-	ID          int64     `json:"id" db:"id"`
-	Title       string    `json:"title" db:"title"`
-	CoverURL    *string   `json:"cover_url" db:"cover_url"`
-	Type        string    `json:"type" db:"type"`
-	Modality    string    `json:"modality" db:"modality"`
-	Store       string    `json:"store" db:"store"`
-	Platforms   []string  `json:"platforms" db:"platforms"`
-	HoursToBeat *float64  `json:"hours_to_beat" db:"hours_to_beat"`
-	Installed   bool      `json:"installed" db:"installed"`
-	Finished    bool      `json:"finished" db:"finished"`
-	Accounts    []string  `json:"accounts" db:"accounts"`
-	Notes       string    `json:"notes" db:"notes"`
-	CreatedAt   time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+	ID          int64    `json:"id" db:"id"`
+	Title       string   `json:"title" db:"title"`
+	CoverURL    *string  `json:"cover_url" db:"cover_url"`
+	Type        string   `json:"type" db:"type"`
+	Modality    string   `json:"modality" db:"modality"`
+	Store       string   `json:"store" db:"store"`
+	Platforms   []string `json:"platforms" db:"platforms"`
+	HoursToBeat *float64 `json:"hours_to_beat" db:"hours_to_beat"`
+	Installed   bool     `json:"installed" db:"installed"`
+	Finished    bool     `json:"finished" db:"finished"`
+	Abandoned   bool     `json:"abandoned" db:"abandoned"`
+	// Hidden tira o jogo da listagem padrão e das estatísticas.
+	Hidden    bool      `json:"hidden" db:"hidden"`
+	Accounts  []string  `json:"accounts" db:"accounts"`
+	Notes     string    `json:"notes" db:"notes"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
 func (Game) cols() []string {
-	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "accounts", "notes"}
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "hidden", "accounts", "notes"}
 }
 func (g *Game) vals() []any {
-	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Accounts, g.Notes}
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Hidden, g.Accounts, g.Notes}
 }
 func (Game) keyCols() []string { return []string{"title", "store"} }
 func (g *Game) keyVals() []any { return []any{g.Title, g.Store} }
@@ -177,7 +180,8 @@ func (g *Game) validate() error {
 // dentro do mesmo filtro, E entre filtros diferentes):
 //
 //	q=texto  platform=PS4&platform=PS5  store=...  modality=Licença  type=...
-//	account=...  finished=true|false  installed=true|false
+//	account=...  finished=true|false  installed=true|false  abandoned=true|false
+//	hidden=true (só escondidos) | hidden=all (todos); sem o parâmetro, só os visíveis
 func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
 	b := &whereBuilder{}
@@ -196,10 +200,14 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 			b.add(col+" = ANY(%s)", v)
 		}
 	}
-	for _, col := range []string{"finished", "installed"} {
+	for _, col := range []string{"finished", "installed", "abandoned"} {
 		if v, err := strconv.ParseBool(q.Get(col)); err == nil {
 			b.add(col+" = %s", v)
 		}
+	}
+	if h := q.Get("hidden"); h != "all" {
+		v, _ := strconv.ParseBool(h) // vazio ou inválido = false
+		b.add("hidden = %s", v)
 	}
 	return b.where, b.args
 }
@@ -216,6 +224,7 @@ var gameSort = map[string]string{
 	"hours":     "hours_to_beat",
 	"installed": "installed",
 	"finished":  "finished",
+	"abandoned": "abandoned",
 	"updated":   "updated_at",
 	"created":   "created_at",
 }

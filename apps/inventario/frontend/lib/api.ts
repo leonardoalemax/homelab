@@ -9,6 +9,8 @@ export type Game = {
   hours_to_beat: number | null;
   installed: boolean;
   finished: boolean;
+  abandoned: boolean;
+  hidden: boolean;
   accounts: string[];
   notes: string;
   updated_at: string;
@@ -57,6 +59,7 @@ export type StatRow = {
   hours_remaining: number;
   remaining_without_hours: number;
   installed: number;
+  abandoned: number;
 };
 
 export type Stats = {
@@ -65,6 +68,8 @@ export type Stats = {
   by_platform: StatRow[];
   by_modality: StatRow[];
   by_account: StatRow[];
+  /** jogos escondidos (fora de todas as contas acima) */
+  hidden: number;
 };
 
 export type Meta = Record<string, string[]>;

@@ -46,17 +46,21 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `hours_to_beat` | number     | horas pra terminar (HowLongToBeat, história principal) |
 | `installed`     | bool       | |
 | `finished`      | bool       | |
+| `abandoned`     | bool       | desistiu de jogar; não conta como pendente nas estatísticas |
+| `hidden`        | bool       | escondido: fora da listagem padrão e de todas as estatísticas |
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
 | `notes`         | string     | |
 
 Filtros de `GET /api/games`: `q` (título contém), `platform`, `store`, `modality`,
-`type`, `account`, `finished=true|false`, `installed=true|false`.
+`type`, `account`, `finished=true|false`, `installed=true|false`, `abandoned=true|false`.
+**Escondidos ficam fora por padrão**: use `hidden=true` para listar só os escondidos
+ou `hidden=all` para trazer todos.
 Repita o parâmetro para vários valores: `platform=PS4&platform=PS5` traz jogos de
 PS4 **ou** PS5; filtros diferentes se somam (E).
 
 Ordenação: `sort=<coluna>` crescente ou `sort=-<coluna>` decrescente, com
 `title` (padrão), `hours`, `platforms`, `modality`, `store`, `type`, `accounts`,
-`installed`, `finished`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
+`installed`, `finished`, `abandoned`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
 
 ### accounts
 `name`*, `platform` (`Nintendo`, `PSN`), `email`, `notes`, `is_primary` (bool), `avatar_url`.
@@ -73,7 +77,8 @@ Filtro: `account`.
 
 ## Outros
 
-    GET  /api/stats    resumo (igual à aba dashboard): totais só de "Licença", por plataforma, modalidade e conta
+    GET  /api/stats    resumo (igual à aba dashboard): totais só de "Licença", por plataforma, modalidade e conta.
+                       Ignora escondidos (contados à parte em "hidden"); abandonados não entram em "remaining" nem nas horas
     GET  /api/meta     valores distintos já usados (plataformas, lojas, contas...)
     POST /api/import   {"accounts":[...],"consoles":[...],"subscriptions":[...],"games":[...]} — upsert de tudo
 

@@ -143,6 +143,25 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .multi-opt:hover { background: var(--panel); }
 .multi-clear { display: block; margin: 4px 8px 2px; font-size: 12px; }
 
+/* abandonado / esconder */
+.games tr.abandoned td:nth-child(2) a { color: var(--muted); text-decoration: line-through; }
+input[type="checkbox"].abandon { accent-color: var(--bad); }
+.tile.abandoned img { filter: grayscale(1); opacity: .6; }
+.head-actions { display: flex; gap: 8px; }
+.icon-btn {
+  font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+  padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: var(--muted);
+}
+.icon-btn:hover { color: var(--text); border-color: var(--muted); }
+.icon-btn.show { color: var(--ok); border-color: var(--ok); }
+.games tbody tr .icon-btn:not(.show) { opacity: 0; }
+.games tbody tr:hover .icon-btn, .games tbody tr .icon-btn:focus-visible { opacity: 1; }
+.tile-wrap { position: relative; }
+.tile-wrap .icon-btn { position: absolute; top: 6px; right: 6px; background: rgba(15, 17, 21, .85); opacity: 0; }
+.tile-wrap:hover .icon-btn, .tile-wrap .icon-btn.show, .tile-wrap .icon-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .games tbody tr .icon-btn, .tile-wrap .icon-btn { opacity: 1 !important; } }
+
 /* filtros */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .filters input[type="search"] { flex: 1 1 220px; }

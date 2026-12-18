@@ -10,7 +10,7 @@ import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
 import { MultiSelect } from "./MultiSelect";
 
-const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "sort"] as const;
+const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "hidden", "sort"] as const;
 
 // Ordenações do select (útil na vista de capas, que não tem cabeçalho).
 const SORTS: [string, string][] = [
@@ -24,6 +24,7 @@ const SORTS: [string, string][] = [
   ["accounts", "Conta"],
   ["-finished", "Terminados primeiro"],
   ["-installed", "Instalados primeiro"],
+  ["-abandoned", "Abandonados primeiro"],
   ["-updated", "Editados recentemente"],
   ["-created", "Adicionados recentemente"],
 ];
@@ -82,17 +83,52 @@ export function GamesList() {
   const sortBy = (key: string) => setParams({ sort: sort === key ? `-${key}` : key === "title" ? "" : key });
   const changeView = (v: "grid" | "table") => setParams({ view: v === "grid" ? "capas" : "" });
 
+  // limpar mantém o modo (lista/capas, escondidos)
   function clearFilters() {
     setQ("");
-    setParams({}, params.get("view") ? `view=${params.get("view")}` : "");
+    const keep = new URLSearchParams();
+    for (const k of ["view", "hidden"]) if (params.get(k)) keep.set(k, params.get(k)!);
+    setParams({}, keep.toString());
   }
+  const hasFilters = [...params.keys()].some((k) => k !== "view" && k !== "hidden");
 
-  async function toggle(game: Game, field: "installed" | "finished") {
-    const updated = await patch<Game>("games", game.id, { [field]: !game[field] });
+  async function toggle(game: Game, field: "installed" | "finished" | "abandoned") {
+    const on = !game[field];
+    const changes: Partial<Game> = { [field]: on };
+    // terminado e abandonado se excluem
+    if (on && field === "finished") changes.abandoned = false;
+    if (on && field === "abandoned") changes.finished = false;
+    const updated = await patch<Game>("games", game.id, changes);
     setData((list) => list?.map((g) => (g.id === game.id ? updated : g)) ?? null);
   }
 
-  const totalHours = (games ?? []).filter((g) => !g.finished).reduce((s, g) => s + (g.hours_to_beat ?? 0), 0);
+  // Esconder/mostrar tira o jogo da lista atual (a visão é só de um dos dois).
+  async function setHidden(game: Game, hide: boolean) {
+    await patch<Game>("games", game.id, { hidden: hide });
+    setData((list) => list?.filter((g) => g.id !== game.id) ?? null);
+    hiddenList.reload();
+  }
+
+  const showingHidden = params.get("hidden") === "true";
+  const hiddenList = useFetch<Game[]>("games?hidden=true");
+  const hiddenCount = hiddenList.data?.length ?? 0;
+
+  const totalHours = (games ?? []).filter((g) => !g.finished && !g.abandoned).reduce((s, g) => s + (g.hours_to_beat ?? 0), 0);
+
+  const hideButton = (g: Game) => (
+    <button
+      type="button"
+      className={`icon-btn ${showingHidden ? "show" : ""}`}
+      title={showingHidden ? "Mostrar de novo" : "Esconder (sai da lista e do dashboard)"}
+      aria-label={showingHidden ? `Mostrar ${g.title}` : `Esconder ${g.title}`}
+      onClick={(e) => {
+        e.preventDefault();
+        setHidden(g, !showingHidden);
+      }}
+    >
+      {showingHidden ? "Mostrar" : "Esconder"}
+    </button>
+  );
 
   const multi = (key: string, label: string, options: string[] = []) => (
     <MultiSelect label={label} options={options} value={params.getAll(key)} onChange={(v) => setFilter(key, v)} />
@@ -113,11 +149,25 @@ export function GamesList() {
   return (
     <>
       <div className="page-head">
-        <h1>Jogos</h1>
-        <Link className="btn primary" href="/jogos/novo">
-          + Novo jogo
-        </Link>
+        <h1>{showingHidden ? "Jogos escondidos" : "Jogos"}</h1>
+        <div className="head-actions">
+          {showingHidden ? (
+            <button type="button" className="btn" onClick={() => setParams({ hidden: "" })}>
+              ← Voltar para a lista
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => setParams({ hidden: "true" })} disabled={!hiddenCount}>
+              Escondidos ({hiddenCount})
+            </button>
+          )}
+          <Link className="btn primary" href="/jogos/novo">
+            + Novo jogo
+          </Link>
+        </div>
       </div>
+      {showingHidden ? (
+        <p className="muted small">Estes jogos não aparecem na lista nem contam no dashboard. Use “Mostrar” para trazê-los de volta.</p>
+      ) : null}
 
       <div className="filters">
         <input type="search" placeholder="Buscar título…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -128,7 +178,12 @@ export function GamesList() {
         <select value={params.get("finished") ?? ""} onChange={(e) => setFilter("finished", e.target.value)}>
           <option value="">Terminado?</option>
           <option value="true">Terminados</option>
-          <option value="false">Faltam terminar</option>
+          <option value="false">Não terminados</option>
+        </select>
+        <select value={params.get("abandoned") ?? ""} onChange={(e) => setFilter("abandoned", e.target.value)}>
+          <option value="">Abandonado?</option>
+          <option value="true">Abandonados</option>
+          <option value="false">Não abandonados</option>
         </select>
         <select value={params.get("installed") ?? ""} onChange={(e) => setFilter("installed", e.target.value)}>
           <option value="">Instalado?</option>
@@ -157,7 +212,7 @@ export function GamesList() {
       {error ? <p className="error">{error}</p> : null}
       <p className="muted small">
         {loading && !games ? "Carregando…" : `${games?.length ?? 0} jogos · ${fmtHours(totalHours)} pra terminar os que faltam`}
-        {query ? (
+        {hasFilters ? (
           <>
             {" · "}
             <button type="button" className="linklike" onClick={clearFilters}>
@@ -170,13 +225,17 @@ export function GamesList() {
       {view === "grid" ? (
         <div className="grid">
           {(games ?? []).map((g) => (
-            <Link key={g.id} href={`/jogos/${g.id}`} className={`tile ${g.finished ? "done" : ""}`}>
-              {g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <div className="noimg">{g.title}</div>}
-              <div className="tile-title">{g.title}</div>
-              <div className="tile-sub">
-                {g.platforms.join(", ")} · {fmtHours(g.hours_to_beat)}
-              </div>
-            </Link>
+            <div key={g.id} className="tile-wrap">
+              <Link href={`/jogos/${g.id}`} className={`tile ${g.finished ? "done" : ""} ${g.abandoned ? "abandoned" : ""}`}>
+                {g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <div className="noimg">{g.title}</div>}
+                <div className="tile-title">{g.title}</div>
+                <div className="tile-sub">
+                  {g.abandoned ? "Abandonado · " : ""}
+                  {g.platforms.join(", ")} · {fmtHours(g.hours_to_beat)}
+                </div>
+              </Link>
+              {hideButton(g)}
+            </div>
           ))}
         </div>
       ) : (
@@ -190,12 +249,14 @@ export function GamesList() {
               {th("hours", "Tempo", "num")}
               {th("installed", "Instalado")}
               {th("finished", "Terminado")}
+              {th("abandoned", "Abandonado")}
               {th("accounts", "Conta")}
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {(games ?? []).map((g) => (
-              <tr key={g.id} className={g.finished ? "done" : ""}>
+              <tr key={g.id} className={`${g.finished ? "done" : ""} ${g.abandoned ? "abandoned" : ""}`}>
                 <td><Img className="thumb" src={g.cover_url} /></td>
                 <td>
                   <Link href={`/jogos/${g.id}`}>{g.title}</Link>
@@ -219,12 +280,16 @@ export function GamesList() {
                   <input type="checkbox" checked={g.finished} onChange={() => toggle(g, "finished")} aria-label="Terminado" />
                 </td>
                 <td>
+                  <input type="checkbox" className="abandon" checked={g.abandoned} onChange={() => toggle(g, "abandoned")} aria-label="Abandonado" />
+                </td>
+                <td>
                   <div className="avatars">
                     {g.accounts.map((name) => (
                       <AccountAvatar key={name} name={name} account={accountByName.get(name)} href={`/jogos?account=${encodeURIComponent(name)}`} />
                     ))}
                   </div>
                 </td>
+                <td>{hideButton(g)}</td>
               </tr>
             ))}
           </tbody>

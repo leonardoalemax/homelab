@@ -221,22 +221,26 @@ type statRow struct {
 	Hours     float64 `json:"hours_remaining" db:"hours_remaining"`
 	NoHours   int     `json:"remaining_without_hours" db:"remaining_without_hours"`
 	Installed int     `json:"installed" db:"installed"`
+	Abandoned int     `json:"abandoned" db:"abandoned"`
 }
 
+// "Faltam" = nem terminado nem abandonado: abandonado não conta como pendente
+// nem soma horas.
 const statCols = `
 	count(*)::int AS games,
 	count(*) FILTER (WHERE finished)::int AS finished,
-	count(*) FILTER (WHERE NOT finished)::int AS remaining,
-	coalesce(sum(hours_to_beat) FILTER (WHERE NOT finished), 0)::float8 AS hours_remaining,
-	count(*) FILTER (WHERE NOT finished AND hours_to_beat IS NULL)::int AS remaining_without_hours,
-	count(*) FILTER (WHERE installed)::int AS installed`
+	count(*) FILTER (WHERE NOT finished AND NOT abandoned)::int AS remaining,
+	coalesce(sum(hours_to_beat) FILTER (WHERE NOT finished AND NOT abandoned), 0)::float8 AS hours_remaining,
+	count(*) FILTER (WHERE NOT finished AND NOT abandoned AND hours_to_beat IS NULL)::int AS remaining_without_hours,
+	count(*) FILTER (WHERE installed)::int AS installed,
+	count(*) FILTER (WHERE abandoned AND NOT finished)::int AS abandoned`
 
 // stats reproduz a aba "dashboard" da planilha. Totais e plataformas contam só
 // "Licença" (free to play e demos ficam de fora); jogo em mais de um console
-// conta em cada um.
+// conta em cada um. Jogos escondidos ficam fora de tudo.
 func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	total, err := one[statRow](ctx, s.db, "SELECT 'Licença' AS label,"+statCols+" FROM games WHERE modality = 'Licença'")
+	total, err := one[statRow](ctx, s.db, "SELECT 'Licença' AS label,"+statCols+" FROM games WHERE NOT hidden AND modality = 'Licença'")
 	if err != nil {
 		reply(w, nil, err)
 		return
@@ -254,9 +258,13 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		out, err = pgx.CollectRows(rows, pgx.RowToStructByName[statRow])
 		return out
 	}
-	byPlatform := collect("SELECT p AS label," + statCols + " FROM games, unnest(platforms) p WHERE modality = 'Licença' GROUP BY p ORDER BY p")
-	byModality := collect("SELECT modality AS label," + statCols + " FROM games GROUP BY modality ORDER BY count(*) DESC")
-	byAccount := collect("SELECT a AS label," + statCols + " FROM games, unnest(accounts) a WHERE modality = 'Licença' GROUP BY a ORDER BY a")
+	byPlatform := collect("SELECT p AS label," + statCols + " FROM games, unnest(platforms) p WHERE NOT hidden AND modality = 'Licença' GROUP BY p ORDER BY p")
+	byModality := collect("SELECT modality AS label," + statCols + " FROM games WHERE NOT hidden GROUP BY modality ORDER BY count(*) DESC")
+	byAccount := collect("SELECT a AS label," + statCols + " FROM games, unnest(accounts) a WHERE NOT hidden AND modality = 'Licença' GROUP BY a ORDER BY a")
+	var hidden int
+	if err == nil {
+		err = s.db.QueryRow(ctx, "SELECT count(*) FROM games WHERE hidden").Scan(&hidden)
+	}
 	if err != nil {
 		reply(w, nil, err)
 		return
@@ -271,6 +279,7 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		"by_platform":  byPlatform,
 		"by_modality":  byModality,
 		"by_account":   byAccount,
+		"hidden":       hidden,
 	}, nil)
 }
 
