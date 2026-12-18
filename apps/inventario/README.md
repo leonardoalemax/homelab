@@ -12,7 +12,7 @@ apps/inventario/
 
 | Serviço           | Porta (host) | Notas |
 |-------------------|--------------|-------|
-| `inventario-api`  | 8079         | API REST. Doc em `GET /api` |
+| `inventario-api`  | 8079         | API REST. Doc em `GET /api`. Exposta em `inventario-api.${DOMAIN}` |
 | `inventario-web`  | 3080         | Front. Exposto em `inventario.${DOMAIN}` pelo nginx |
 
 ## Subir

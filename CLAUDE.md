@@ -82,7 +82,7 @@ Arquivo de referência: [`.env.example`](.env.example)
 
 Cada serviço exposto externamente tem um arquivo `.conf.template` em `services/infra/nginx/templates/`. As variáveis `${SERVER_DOMAIN}` e `${SERVER_LOCAL_IP}` são injetadas via env no container nginx.
 
-Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `inventario`.
+Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `inventario`, `inventario-api`.
 
 ## Apps remotos (`apps/remotes/`)
 
