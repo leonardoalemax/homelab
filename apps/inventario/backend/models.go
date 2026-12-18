@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -172,25 +173,29 @@ func (g *Game) validate() error {
 	return errors.Join(errs...)
 }
 
-// Filtros de /api/games:
+// Filtros de /api/games. Repetir um parâmetro seleciona vários valores (OU
+// dentro do mesmo filtro, E entre filtros diferentes):
 //
-//	q=texto  platform=PS5  store=...  modality=Licença  account=...
-//	finished=true|false  installed=true|false  sort=title|hours|updated
+//	q=texto  platform=PS4&platform=PS5  store=...  modality=Licença  type=...
+//	account=...  finished=true|false  installed=true|false
 func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
 	b := &whereBuilder{}
 	if s := strings.TrimSpace(q.Get("q")); s != "" {
 		b.add("title ILIKE '%' || %s || '%'", s)
 	}
-	if s := q.Get("platform"); s != "" {
-		b.add("%s = ANY(platforms)", s)
+	// arrays: basta ter algum dos valores pedidos
+	if v := values(q, "platform"); len(v) > 0 {
+		b.add("platforms && %s", v)
 	}
-	if s := q.Get("account"); s != "" {
-		b.add("%s = ANY(accounts)", s)
+	if v := values(q, "account"); len(v) > 0 {
+		b.add("accounts && %s", v)
 	}
-	b.eq("store", q.Get("store"))
-	b.eq("modality", q.Get("modality"))
-	b.eq("type", q.Get("type"))
+	for _, col := range []string{"store", "modality", "type"} {
+		if v := values(q, col); len(v) > 0 {
+			b.add(col+" = ANY(%s)", v)
+		}
+	}
 	for _, col := range []string{"finished", "installed"} {
 		if v, err := strconv.ParseBool(q.Get(col)); err == nil {
 			b.add(col+" = %s", v)
@@ -199,17 +204,45 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 	return b.where, b.args
 }
 
+// gameSort mapeia as chaves aceitas em ?sort= para expressões SQL. Prefixo "-"
+// inverte a ordem (ex.: sort=-hours). Fora da lista, ordena por título.
+var gameSort = map[string]string{
+	"title":     "lower(title)",
+	"store":     "store",
+	"modality":  "modality",
+	"type":      "type",
+	"platforms": "array_to_string(platforms, ', ')",
+	"accounts":  "lower(array_to_string(accounts, ', '))",
+	"hours":     "hours_to_beat",
+	"installed": "installed",
+	"finished":  "finished",
+	"updated":   "updated_at",
+	"created":   "created_at",
+}
+
 func (Game) orderBy(r *http.Request) string {
-	switch r.URL.Query().Get("sort") {
-	case "hours":
-		return "hours_to_beat NULLS LAST, lower(title)"
-	case "-hours":
-		return "hours_to_beat DESC NULLS LAST, lower(title)"
-	case "updated":
-		return "updated_at DESC"
-	default:
-		return "lower(title), store"
+	key := r.URL.Query().Get("sort")
+	dir := "ASC"
+	if strings.HasPrefix(key, "-") {
+		key, dir = key[1:], "DESC"
 	}
+	expr, ok := gameSort[key]
+	if !ok {
+		expr, dir = gameSort["title"], "ASC"
+	}
+	// título e loja desempatam, para a ordem ser estável entre requisições
+	return expr + " " + dir + " NULLS LAST, lower(title), store, id"
+}
+
+// values junta os valores repetidos de um parâmetro, ignorando vazios.
+func values(q url.Values, key string) []string {
+	var out []string
+	for _, v := range q[key] {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func required(field, v string) error {

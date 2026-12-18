@@ -50,8 +50,13 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `notes`         | string     | |
 
 Filtros de `GET /api/games`: `q` (título contém), `platform`, `store`, `modality`,
-`type`, `account`, `finished=true|false`, `installed=true|false`,
-`sort=title|hours|-hours|updated`.
+`type`, `account`, `finished=true|false`, `installed=true|false`.
+Repita o parâmetro para vários valores: `platform=PS4&platform=PS5` traz jogos de
+PS4 **ou** PS5; filtros diferentes se somam (E).
+
+Ordenação: `sort=<coluna>` crescente ou `sort=-<coluna>` decrescente, com
+`title` (padrão), `hours`, `platforms`, `modality`, `store`, `type`, `accounts`,
+`installed`, `finished`, `updated`, `created`. Ex.: `sort=-hours` (mais longos primeiro).
 
 ### accounts
 `name`*, `platform` (`Nintendo`, `PSN`), `email`, `notes`, `is_primary` (bool), `avatar_url`.

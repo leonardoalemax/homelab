@@ -8,8 +8,25 @@ import { useFetch, useMeta } from "@/lib/hooks";
 import { rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
 import { Img } from "./Img";
+import { MultiSelect } from "./MultiSelect";
 
 const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "sort"] as const;
+
+// Ordenações do select (útil na vista de capas, que não tem cabeçalho).
+const SORTS: [string, string][] = [
+  ["", "Ordenar: título A–Z"],
+  ["-title", "Título Z–A"],
+  ["hours", "Mais curtos"],
+  ["-hours", "Mais longos"],
+  ["platforms", "Console"],
+  ["modality", "Modalidade"],
+  ["store", "Loja"],
+  ["accounts", "Conta"],
+  ["-finished", "Terminados primeiro"],
+  ["-installed", "Instalados primeiro"],
+  ["-updated", "Editados recentemente"],
+  ["-created", "Adicionados recentemente"],
+];
 
 export function GamesList() {
   const router = useRouter();
@@ -23,10 +40,7 @@ export function GamesList() {
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
-    for (const k of FILTERS) {
-      const v = params.get(k);
-      if (v) p.set(k, v);
-    }
+    for (const k of FILTERS) for (const v of params.getAll(k)) if (v) p.append(k, v);
     return p.toString();
   }, [params]);
 
@@ -51,16 +65,21 @@ export function GamesList() {
 
   // Parte da URL atual de verdade (não do render), para um filtro trocado
   // durante o debounce da busca não ser desfeito por ele.
-  function setParams(changes: Record<string, string>, base = window.location.search) {
+  // Lista vira parâmetro repetido (platform=PS4&platform=PS5); vazio remove.
+  function setParams(changes: Record<string, string | string[]>, base = window.location.search) {
     const p = new URLSearchParams(base);
     for (const [k, v] of Object.entries(changes)) {
-      if (v) p.set(k, v);
-      else p.delete(k);
+      p.delete(k);
+      for (const item of Array.isArray(v) ? v : [v]) if (item) p.append(k, item);
     }
     router.replace(`${pathname}${p.size ? `?${p}` : ""}`, { scroll: false });
   }
 
-  const setFilter = (key: string, value: string) => setParams({ [key]: value });
+  const setFilter = (key: string, value: string | string[]) => setParams({ [key]: value });
+
+  // Clique no cabeçalho: ordena pela coluna; clicar de novo inverte.
+  const sort = params.get("sort") || "title";
+  const sortBy = (key: string) => setParams({ sort: sort === key ? `-${key}` : key === "title" ? "" : key });
   const changeView = (v: "grid" | "table") => setParams({ view: v === "grid" ? "capas" : "" });
 
   function clearFilters() {
@@ -75,16 +94,21 @@ export function GamesList() {
 
   const totalHours = (games ?? []).filter((g) => !g.finished).reduce((s, g) => s + (g.hours_to_beat ?? 0), 0);
 
-  const select = (key: string, label: string, options: string[] = []) => (
-    <select value={params.get(key) ?? ""} onChange={(e) => setFilter(key, e.target.value)}>
-      <option value="">{label}</option>
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
+  const multi = (key: string, label: string, options: string[] = []) => (
+    <MultiSelect label={label} options={options} value={params.getAll(key)} onChange={(v) => setFilter(key, v)} />
   );
+
+  const th = (key: string, label: string, className = "") => {
+    const active = sort === key || sort === `-${key}`;
+    return (
+      <th className={`${className} sortable ${active ? "sorted" : ""}`} aria-sort={active ? (sort.startsWith("-") ? "descending" : "ascending") : "none"}>
+        <button type="button" onClick={() => sortBy(key)}>
+          {label}
+          <span className="arrow">{active ? (sort.startsWith("-") ? "▼" : "▲") : "↕"}</span>
+        </button>
+      </th>
+    );
+  };
 
   return (
     <>
@@ -97,10 +121,10 @@ export function GamesList() {
 
       <div className="filters">
         <input type="search" placeholder="Buscar título…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {select("platform", "Todos os consoles", meta.platforms)}
-        {select("store", "Todas as lojas", meta.stores)}
-        {select("modality", "Todas as modalidades", meta.modalities)}
-        {select("account", "Todas as contas", meta.accounts)}
+        {multi("platform", "Todos os consoles", meta.platforms)}
+        {multi("store", "Todas as lojas", meta.stores)}
+        {multi("modality", "Todas as modalidades", meta.modalities)}
+        {multi("account", "Todas as contas", meta.accounts)}
         <select value={params.get("finished") ?? ""} onChange={(e) => setFilter("finished", e.target.value)}>
           <option value="">Terminado?</option>
           <option value="true">Terminados</option>
@@ -112,10 +136,13 @@ export function GamesList() {
           <option value="false">Não instalados</option>
         </select>
         <select value={params.get("sort") ?? ""} onChange={(e) => setFilter("sort", e.target.value)}>
-          <option value="">Ordenar: título</option>
-          <option value="hours">Mais curtos</option>
-          <option value="-hours">Mais longos</option>
-          <option value="updated">Editados recentemente</option>
+          {SORTS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+          {/* ordenação vinda de um clique no cabeçalho sem item equivalente no select */}
+          {params.get("sort") && !SORTS.some(([v]) => v === params.get("sort")) ? <option value={params.get("sort")!}>Ordem da coluna</option> : null}
         </select>
         <div className="segmented">
           <button className={view === "table" ? "on" : ""} onClick={() => changeView("table")}>
@@ -157,13 +184,13 @@ export function GamesList() {
           <thead>
             <tr>
               <th></th>
-              <th>Título</th>
-              <th>Modalidade</th>
-              <th>Console</th>
-              <th className="num">Tempo</th>
-              <th>Instalado</th>
-              <th>Terminado</th>
-              <th>Conta</th>
+              {th("title", "Título")}
+              {th("modality", "Modalidade")}
+              {th("platforms", "Console")}
+              {th("hours", "Tempo", "num")}
+              {th("installed", "Instalado")}
+              {th("finished", "Terminado")}
+              {th("accounts", "Conta")}
             </tr>
           </thead>
           <tbody>
