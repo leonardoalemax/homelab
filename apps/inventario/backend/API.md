@@ -1,8 +1,8 @@
 # Inventário de jogos — API
 
-Base: `http://<servidor>:8079/api` (ou `https://inventario.<domínio>/api` via front).
-Todas as respostas são JSON. Leituras (GET) são abertas. Escritas exigem a chave
-quando `API_KEY` está configurada:
+Base: `https://inventario-api.alemax.dev.br/api` (na rede local: `http://192.168.0.200:8079/api`).
+Todas as respostas são JSON. Toda requisição exige a chave, leitura inclusive
+(só esta doc e `/healthz` são abertas):
 
     Authorization: Bearer <API_KEY>     (ou X-API-Key: <API_KEY>)
 
@@ -76,13 +76,13 @@ Filtro: `account`.
 
 Adicionar ou atualizar um jogo:
 
-    curl -X POST http://servidor:8079/api/games/upsert \
+    curl -X POST https://inventario-api.alemax.dev.br/api/games/upsert \
       -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
       -d '{"title":"Hades II","store":"Nintendo eShop","platforms":["Switch 2"],"accounts":["leonardobr"],"hours_to_beat":30}'
 
 Marcar como terminado (sem saber o id):
 
-    curl -X POST http://servidor:8079/api/games/upsert \
+    curl -X POST https://inventario-api.alemax.dev.br/api/games/upsert \
       -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
       -d '{"title":"Hades II","store":"Nintendo eShop","finished":true}'
 

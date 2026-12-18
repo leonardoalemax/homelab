@@ -25,6 +25,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Sem chave a API não sobe: melhor falhar do que expor os dados sem proteção.
+	if os.Getenv("API_KEY") == "" {
+		log.Fatal("API_KEY é obrigatória (INVENTARIO_API_KEY no .env do homelab)")
+	}
+
 	pool, err := retry(ctx, func() (*pgxpool.Pool, error) { return connect(ctx, dsn) })
 	if err != nil {
 		log.Fatalf("banco: %v", err)
@@ -36,9 +41,6 @@ func main() {
 		if err := seedIfEmpty(ctx, s, path); err != nil {
 			log.Printf("seed: %v", err)
 		}
-	}
-	if s.apiKey == "" {
-		log.Print("aviso: API_KEY vazia, escrita liberada sem autenticação")
 	}
 
 	srv := &http.Server{Addr: addr, Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}

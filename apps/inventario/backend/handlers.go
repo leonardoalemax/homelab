@@ -274,11 +274,13 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	}, nil)
 }
 
-// auth: com API_KEY definida, qualquer escrita exige "Authorization: Bearer <key>"
-// ou "X-API-Key: <key>". Leituras ficam abertas.
+// auth: toda requisição exige "Authorization: Bearer <key>" ou "X-API-Key: <key>",
+// leitura inclusive (contas e consoles têm e-mails e números de série). Só o
+// healthcheck e a doc (GET /api, sem dados) ficam abertos.
 func (s *server) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.apiKey != "" && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+		public := r.URL.Path == "/healthz" || (r.Method == http.MethodGet && r.URL.Path == "/api")
+		if !public {
 			key := r.Header.Get("X-API-Key")
 			if key == "" {
 				key = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")

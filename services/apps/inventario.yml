@@ -25,6 +25,9 @@ services:
         environment:
             - BACKEND_URL=http://inventario-api:8080
             - API_KEY=${INVENTARIO_API_KEY}
+            # Login (basic auth) do app web. Sem senha o app responde 503.
+            - WEB_USER=${INVENTARIO_WEB_USER:-admin}
+            - WEB_PASSWORD=${INVENTARIO_WEB_PASSWORD}
         ports:
             - 3080:3000
         depends_on:

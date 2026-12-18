@@ -17,7 +17,9 @@ apps/inventario/
 
 ## Subir
 
-1. No `.env`, defina `INVENTARIO_API_KEY` (qualquer string longa).
+1. No `.env`, defina `INVENTARIO_API_KEY` (qualquer string longa) e
+   `INVENTARIO_WEB_PASSWORD` (login do app; usuário em `INVENTARIO_WEB_USER`, padrão `admin`).
+   Sem a chave a API não sobe; sem a senha o app web responde 503.
 2. Copie `seed/seed.json` para `apps/inventario/seed/` no servidor (não vai pelo git).
 3. `docker compose up -d --build inventario-api inventario-web`
 
@@ -35,22 +37,22 @@ Leia `GET http://<servidor>:8079/api` (é o [API.md](backend/API.md)). Resumo:
 
 - `POST /api/games/upsert` cria ou atualiza pelo par `title` + `store`; só os
   campos enviados mudam. Aceita um objeto ou uma lista.
-- Escritas exigem `Authorization: Bearer $INVENTARIO_API_KEY`. Leituras são abertas.
+- Toda requisição exige `Authorization: Bearer $INVENTARIO_API_KEY` (leitura inclusive).
 
 ## Desenvolvimento
 
 ```bash
 # backend (precisa de um Postgres; sem Go local, dá pra buildar com docker)
-cd backend && DATABASE_URL=postgres://postgres:postgres@localhost:5432/inventario?sslmode=disable ADDR=:8079 go run .
+cd backend && DATABASE_URL=postgres://postgres:postgres@localhost:5432/inventario?sslmode=disable ADDR=:8079 API_KEY=<key> go run .
 
 # frontend
 cd frontend && npm install
-printf 'BACKEND_URL=http://localhost:8079\nAPI_KEY=<key>\n' > .env.local
+printf 'BACKEND_URL=http://localhost:8079\nAPI_KEY=<key>\nWEB_PASSWORD=<senha>\n' > .env.local
 npm run dev   # http://localhost:3080
 ```
 
 ## Segurança
 
-O front não tem login: quem abre `inventario.${DOMAIN}` consegue editar, porque o
-proxy do Next injeta a API key. Se for expor publicamente, ponha autenticação na
-frente (ex.: basic auth no nginx) ou deixe só na rede local.
+- API: toda rota exige a chave, exceto `GET /api` (doc) e `/healthz`.
+- App web: basic auth (`WEB_USER`/`WEB_PASSWORD`) em todas as páginas e no
+  `/api/*` do Next, que é o proxy que injeta a chave. Usa HTTPS via Cloudflare.
