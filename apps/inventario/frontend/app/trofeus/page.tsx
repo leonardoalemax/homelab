@@ -195,7 +195,7 @@ function TrophiesView() {
           <p className="muted" style={{ margin: 0 }}>
             Nada sincronizado ainda.{" "}
             {source === "xbox"
-              ? "Com a extensão do inventário instalada, abra o seu perfil em play.xbox.com logado na conta: a janela da extensão lê as conquistas, os jogos e o Game Pass e sincroniza."
+              ? "Com a extensão do inventário instalada, abra o seu perfil em play.xbox.com logado na conta: a janela da extensão lê as conquistas e o Game Pass e sincroniza. Os jogos comprados vêm do histórico de pedidos da conta Microsoft."
               : enabled
                 ? `Clique em “${cfg.button}”.`
                 : ""}

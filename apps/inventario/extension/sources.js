@@ -129,13 +129,32 @@ window.INVENTARIO_SOURCES = [
   {
     // Xbox (play.xbox.com/user/<gamertag>): o perfil traz todos os jogos já
     // jogados com conquistas e gamerscore, e o Game Pass da conta. O hook.js lê
-    // isso do cache do app (não há respostas JSON para observar).
+    // isso do cache do app (não há respostas JSON para observar). Jogar não é
+    // ter: a coleção (jogos comprados) vem do adaptador "xbox-orders".
+    // Duas páginas: no perfil, conquistas e Game Pass (nenhum jogo vai para a
+    // biblioteca); na biblioteca (/library?catalog=owned), os jogos comprados.
     id: "xbox",
     label: "Xbox",
+    get libraryless() {
+      return !xboxLibraryPage();
+    },
+    get prune() {
+      return xboxLibraryPage();
+    },
+    summary: (st) =>
+      xboxLibraryPage()
+        ? `${st.games.length} jogos comprados na biblioteca do Xbox.`
+        : `${st.xbox.progress.rows.filter((r) => r.achievementsTotal > 0).length} jogos com conquistas · gamerscore ${Number(
+        st.xbox.person.gamerscore || 0,
+      ).toLocaleString("pt-BR")}. Os jogos comprados vêm do histórico de pedidos da conta Microsoft.`,
     store: "Microsoft Store",
     accountPlatform: "Xbox",
     match: () => location.hostname === "play.xbox.com",
-    hint: "Abra o seu perfil (foto no canto → Perfil, ou play.xbox.com/user/<gamertag>) e espere a lista de conquistas carregar.",
+    get hint() {
+      return xboxLibraryPage()
+        ? "Esperando a biblioteca carregar (Biblioteca → Meus jogos → De propriedade)…"
+        : "Conquistas: abra o seu perfil (foto no canto → Perfil). Jogos comprados: Biblioteca → Meus jogos → De propriedade.";
+    },
     autoCollect: false,
     onResponse() {},
     // pronto quando o perfil do usuário logado já está no cache
@@ -146,27 +165,36 @@ window.INVENTARIO_SOURCES = [
         st.profile.name ||= p.gamertag;
         st.profile.avatar ||= p.gamerpicUrl;
       }
+      if (xboxLibraryPage()) return Boolean(p && snap.owned && snap.owned.ids.every((id) => snap.owned.products[id]));
       return Boolean(p && snap.progress && snap.progress.targetXuid === p.xuid);
     },
     async collect(st, _fetchAll, snapshot) {
       const snap = await snapshot();
+      if (xboxLibraryPage()) {
+        if (!snap.owned) throw new Error(this.hint);
+        if (snap.owned.ids.length < snap.owned.total) st.warning = `O Xbox mostrou ${snap.owned.ids.length} de ${snap.owned.total} jogos comprados: role a lista até o fim e clique em Recarregar.`;
+        return snap.owned.ids
+          .map((id) => snap.owned.products[id])
+          .filter(Boolean)
+          .map((g) => ({
+            title: cleanTitle(msTitle(g.title)),
+            platforms: g.platforms.some((x) => /xbox/i.test(x)) || !g.platforms.length ? ["Xbox Series X|S"] : ["PC"],
+            modality: DEMO_RE.test(g.title) ? "Demo" : "Licença",
+            cover_url: (g.art || "").replace(/^http:/, "https:"),
+            skip: APP_RE.test(cleanTitle(g.title)) ? "app" : undefined,
+          }));
+      }
       const p = snap.person;
       if (!p || !snap.progress) throw new Error(this.hint);
       if (snap.progress.targetXuid !== p.xuid) throw new Error("Esta página é o perfil de outra pessoa: abra o seu.");
       if (snap.progress.hasMoreTitles) st.warning = "O Xbox ainda não mandou todos os jogos: role a lista de conquistas até o fim e clique em Recarregar.";
       st.xbox = snap;
-      return snap.progress.rows.map((r) => ({
-        title: cleanTitle(r.titleName),
-        platforms: [xboxPlatform(r, snap.devices[r.titleId])],
-        modality: DEMO_RE.test(r.titleName) ? "Demo" : "Licença",
-        cover_url: (r.artUrl || "").replace(/^http:/, "https:"),
-        skip: APP_RE.test(cleanTitle(r.titleName)) ? "app" : undefined,
-      }));
+      return [];
     },
     // Depois da biblioteca: conquistas (em lotes) e Game Pass.
     async afterSync(st, account, bg) {
       const snap = st.xbox;
-      if (!snap) return [];
+      if (!snap || xboxLibraryPage()) return [];
       const started = new Date().toISOString();
       const rows = snap.progress.rows.filter((r) => r.achievementsTotal > 0 || r.gamerscoreTotal > 0);
       const titles = rows.map((r, rank) => ({
@@ -203,15 +231,72 @@ window.INVENTARIO_SOURCES = [
         await bg("subscription", {
           payload: { account, service: "Xbox Game Pass", plan: plan + (e.isTrial ? " (teste)" : ""), expires_at: e.endDate || null, auto_renew: Boolean(e.autoRenew) },
         });
-        notes.push(`Game Pass ${plan}: renova em ${e.endDate ? new Date(e.endDate).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "?"}.`);
+        notes.push(`${XBOX_PASS_NAMES[plan]}: ${e.autoRenew ? "renova" : "vence"} em ${e.endDate ? new Date(e.endDate).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "?"}.`);
       }
       return notes;
     },
   },
+  {
+    // Conta Microsoft (account.microsoft.com/billing/orders): o histórico de
+    // pedidos é a lista de jogos comprados (loja do console, do PC e códigos
+    // resgatados), dos últimos 7 anos. Também dá o preço do Game Pass.
+    id: "xbox-orders",
+    label: "Microsoft Store",
+    prune: true,
+    store: "Microsoft Store",
+    accountPlatform: "Xbox",
+    match: () => location.hostname === "account.microsoft.com" && location.pathname.startsWith("/billing/orders"),
+    hint: "Lendo o histórico de pedidos (últimos 7 anos)…",
+    autoCollect: false,
+    onResponse() {},
+    poll: async () => true,
+    async collect(st, _fetchAll, _snapshot, request) {
+      const items = await request("ms-orders");
+      st.orders = items;
+      const seen = new Set();
+      const games = [];
+      for (const it of items) {
+        if (it.subscription || !/^(game|software|app|bundle)/i.test(it.type || "") || /game pass/i.test(it.title || "")) continue;
+        if (it.canceled || /cancel|refund|reembols|failed|falh/i.test(it.state || "")) continue;
+        const key = it.productId || it.title;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const title = cleanTitle(msTitle(it.title));
+        games.push({
+          title,
+          platforms: [/windows|\(pc\)|\bpc\b/i.test(it.title) ? "PC" : "Xbox Series X|S"],
+          modality: DEMO_RE.test(it.title) ? "Demo" : "Licença",
+          cover_url: it.logo ? it.logo.replace(/^http:/, "https:").replace(/\?.*$/, "") : "",
+          skip: APP_RE.test(title) || it.type === "App" ? "app" : undefined,
+        });
+      }
+      return games;
+    },
+    // preço e período do Game Pass pela última cobrança (validade e renovação
+    // vêm do perfil em play.xbox.com)
+    async afterSync(st, account, bg) {
+      const last = (st.orders || []).find((it) => it.subscription && /game pass/i.test(it.title) && !it.canceled && /complet|conclu/i.test(it.state || ""));
+      if (!last) return [];
+      const plan = XBOX_PASS_PLANS[last.productId] || last.title.replace(/^(xbox |pc )?game pass\s*/i, "") || last.title;
+      const price = Number(String(last.price || "").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", "."));
+      await bg("subscription", { payload: { account, service: "Xbox Game Pass", plan, ...(price ? { price, period: "1 mês" } : {}) } });
+      return [`${last.title}: ${last.price} por mês (última cobrança em ${last.date}).`];
+    },
+  },
 ];
 
-// Game Pass por productId (o perfil só traz o id do produto da assinatura)
-const XBOX_PASS_PLANS = { CFQ7TTC0KGQ8: "Ultimate" };
+const xboxLibraryPage = () => location.pathname.startsWith("/library");
+
+// Game Pass por productId
+const XBOX_PASS_PLANS = { CFQ7TTC0KGQ8: "PC", CFQ7TTC0KHS0: "Ultimate", CFQ7TTC0K5DJ: "Essential", CFQ7TTC0P85B: "Premium" };
+const XBOX_PASS_NAMES = { PC: "PC Game Pass", Ultimate: "Game Pass Ultimate", Essential: "Game Pass Essential", Premium: "Game Pass Premium" };
+// "Minecraft for Windows", "Minecraft Legends - Windows", "DOOM Eternal Standard Edition (PC)"
+const msTitle = (t) =>
+  String(t || "")
+    .replace(/\s*[-–]\s*(windows( 10)?|pc)$/i, "")
+    .replace(/\s*\((pc|windows( 10)?)\)$/i, "")
+    .replace(/\s+for windows( 10)?$/i, "")
+    .replace(/\s+standard edition$/i, "");
 
 // devices do title hub: 0 = console Xbox, 4 = PC (só vem para os ~20 jogos recentes).
 // Conquistas versão 1 são da era do Xbox 360.

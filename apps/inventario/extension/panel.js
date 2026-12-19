@@ -5,7 +5,7 @@
   const source = INVENTARIO_SOURCES.find((s) => s.match());
   if (!source || window.top !== window) return;
 
-  const st = { profile: {}, games: null, existing: null, accounts: [], busy: false, error: "", result: null };
+  const st = { profile: {}, games: null, existing: null, accounts: [], busy: false, error: "", result: null, pruneChecked: new Set() };
   const bg = (type, extra = {}) =>
     new Promise((resolve, reject) =>
       chrome.runtime.sendMessage({ type, ...extra }, (r) => {
@@ -30,9 +30,22 @@
       pending.set(id, { resolve, reject });
       window.postMessage({ __inventario: "xbox-snapshot", id }, location.origin);
     });
+  // pedido genérico ao hook (ex.: "ms-orders" → histórico de pedidos)
+  const request = (kind) =>
+    new Promise((resolve, reject) => {
+      const id = ++reqId;
+      pending.set(id, { resolve, reject, kind });
+      window.postMessage({ __inventario: kind, id }, location.origin);
+    });
   window.addEventListener("message", (ev) => {
     const m = ev.data;
     if (ev.source !== window || !m || !m.__inventario) return;
+    if (m.__inventario === "ms-orders-result" && pending.has(m.id)) {
+      const p = pending.get(m.id);
+      pending.delete(m.id);
+      m.error ? p.reject(new Error(m.error)) : p.resolve(m.items);
+      return;
+    }
     if (m.__inventario === "xbox-snapshot-result" && pending.has(m.id)) {
       const p = pending.get(m.id);
       pending.delete(m.id);
@@ -127,10 +140,57 @@
     render();
     try {
       st.warning = "";
-      st.games = await source.collect(st, fetchAll, snapshot);
+      st.games = await source.collect(st, fetchAll, snapshot, request);
       const existing = await bg("games", { store: source.store });
       st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
       st.checked = new Set(st.games.filter((g) => !g.skip).map((g) => g.title));
+      if (source.prune) await loadPurchased();
+    } catch (e) {
+      st.error = e.message;
+    }
+    st.busy = false;
+    render();
+  }
+
+  // ---- jogos da conta que não estão nas compras ----
+  // Cada página de compras (pedidos da Microsoft, biblioteca do Xbox) guarda a
+  // sua lista; o que sobra na conta fora da união das listas pode ser removido.
+  const purchasedKey = (id) => `purchased:${source.store}:${id}`;
+  async function loadPurchased() {
+    await chrome.storage.local.set({ [purchasedKey(source.id)]: st.games.map((g) => inventarioNorm(g.title)) });
+    const all = await chrome.storage.local.get(null);
+    st.purchased = new Set();
+    st.purchasedFrom = [];
+    for (const [k, v] of Object.entries(all)) {
+      if (!k.startsWith(`purchased:${source.store}:`)) continue;
+      v.forEach((t) => st.purchased.add(t));
+      st.purchasedFrom.push(k.split(":").pop());
+    }
+    st.pruneChecked = new Set(extras().map((g) => g.title));
+  }
+  function extras() {
+    const acc = account();
+    if (!source.prune || !acc || !st.purchased || !st.existing) return [];
+    return [...st.existing.values()]
+      .filter((g) => (g.accounts || []).includes(acc) && !st.purchased.has(inventarioNorm(g.title)))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+  async function prune() {
+    const acc = account();
+    const titles = extras().filter((g) => st.pruneChecked.has(g.title)).map((g) => g.title);
+    if (!titles.length) return;
+    const ok = window.confirm(
+      `Tirar ${titles.length} jogos da conta ${acc}?\n\nOs que ficarem sem nenhuma conta e sem nada marcado por você (terminado, abandonado, backlog, instalado, observação) são apagados do inventário; os outros só perdem esta conta.`,
+    );
+    if (!ok) return;
+    st.busy = true;
+    st.error = "";
+    render();
+    try {
+      const r = await bg("prune", { payload: { store: source.store, account: acc, titles } });
+      st.pruneResult = r;
+      const existing = await bg("games", { store: source.store });
+      st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
     } catch (e) {
       st.error = e.message;
     }
@@ -179,7 +239,7 @@
     render();
     try {
       const isNew = !st.accounts.some((a) => a.name === acc);
-      const res = await bg("import", {
+      const res = source.libraryless ? null : await bg("import", {
         payload: {
           store: source.store,
           account: acc,
@@ -232,6 +292,7 @@
     if (st.busy) html += `<p class="muted">Trabalhando…</p>`;
     else if (!st.games) html += `<p class="muted">${esc(source.hint)}</p>`;
     if (st.error) html += `<p class="err">${esc(st.error)}</p>`;
+    if (!st.result) for (const n of st.notes || []) html += `<p class="ok">${esc(n)}</p>`;
     if (st.result) {
       const r = st.result.result;
       html += `<p class="ok">Sincronizado: ${r.created.length} novos, ${r.updated} atualizados em <b>${esc(r.account)}</b>.${
@@ -241,19 +302,38 @@
     }
     if (st.games && !st.busy) {
       const g = classify();
-      html += `<p>${st.games.length - g.skip.length} jogos na ${esc(source.label)}.</p>`;
+      html += `<p>${source.summary ? esc(source.summary(st)) : `${st.games.length - g.skip.length} jogos na ${esc(source.label)}.`}</p>`;
       if (st.warning) html += `<p class="err">${esc(st.warning)}</p>`;
       if (g.novo.length) html += `<details open><summary><b>${g.novo.length}</b> novos no inventário</summary>${list(g.novo, true)}</details>`;
       if (g.conta.length) html += `<details ${g.novo.length ? "" : "open"}><summary><b>${g.conta.length}</b> já cadastrados — ganham esta conta/console</summary>${list(g.conta, true)}</details>`;
       if (g.skip.length) html += `<details><summary class="muted">${g.skip.length} apps ignorados (Netflix, YouTube…)</summary>${list(g.skip, false)}</details>`;
       if (g.igual.length) html += `<details><summary class="muted">${g.igual.length} já em dia</summary>${list(g.igual, false)}</details>`;
+      const ex = extras();
+      if (ex.length) {
+        const others = (st.purchasedFrom || []).length < 2 ? " Só esta página foi lida: abra também a outra fonte de compras antes de remover." : "";
+        html += `<details open><summary><b>${ex.length}</b> na conta e fora das compras</summary>
+          <p class="muted">Jogos da conta ${esc(account())} nesta loja que não aparecem em nenhuma lista de compras lida.${others}</p>
+          <ul>${ex
+            .map(
+              (g) => `<li><input type="checkbox" data-prune="${esc(g.title)}" ${st.pruneChecked.has(g.title) ? "checked" : ""}>
+              ${g.cover_url ? `<img src="${esc(g.cover_url)}" alt="">` : ""}<span title="${esc(g.title)}">${esc(g.title)}</span>
+              <span class="tag">${esc((g.platforms || []).join("/"))}</span></li>`,
+            )
+            .join("")}</ul></details>`;
+      }
+    }
+    if (st.pruneResult) {
+      const r = st.pruneResult;
+      html += `<p class="ok">Removidos da conta: ${r.deleted.length} apagados, ${r.unlinked.length} mantidos (outra conta ou marcados por você).</p>`;
     }
     body.innerHTML = html;
 
     const n = st.games ? [...classify().novo, ...classify().conta].filter((g) => st.checked.has(g.title)).length : 0;
     // com afterSync (Xbox) o botão vale mesmo sem jogo novo: manda as conquistas e o Game Pass
     const canSync = n || (source.afterSync && st.games);
+    const np = st.games ? extras().filter((g) => st.pruneChecked.has(g.title)).length : 0;
     footer.innerHTML = `<button data-act="collect" ${st.busy ? "disabled" : ""}>${st.games ? "Recarregar" : "Ler biblioteca"}</button>
+      ${np ? `<button data-act="prune" ${st.busy ? "disabled" : ""}>Remover ${np}</button>` : ""}
       <button class="primary" data-act="sync" ${st.busy || !canSync ? "disabled" : ""}>Sincronizar${n ? ` ${n}` : ""}</button>`;
   }
 
@@ -264,10 +344,16 @@
     if (act === "options") bg("openOptions").catch(() => {});
     if (act === "collect") collect();
     if (act === "sync") sync();
+    if (act === "prune") prune();
   });
   root.addEventListener("change", (ev) => {
     if (ev.target.id === "acc") {
       selectedAccount = ev.target.value;
+      st.pruneChecked = new Set(extras().map((g) => g.title));
+      st.pruneResult = null;
+      render();
+    } else if (ev.target.dataset?.prune) {
+      ev.target.checked ? st.pruneChecked.add(ev.target.dataset.prune) : st.pruneChecked.delete(ev.target.dataset.prune);
       render();
     } else if (ev.target.dataset?.title) {
       ev.target.checked ? st.checked.add(ev.target.dataset.title) : st.checked.delete(ev.target.dataset.title);

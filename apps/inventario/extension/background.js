@@ -34,6 +34,7 @@ const handlers = {
   import: ({ payload }) => call("import/library", { method: "POST", body: JSON.stringify(payload) }),
   ttb: () => call("sync/ttb"),
   xboxAchievements: ({ payload }) => call("import/xbox-achievements", { method: "POST", body: JSON.stringify(payload) }),
+  prune: ({ payload }) => call("import/library/remove", { method: "POST", body: JSON.stringify(payload) }),
   subscription: ({ payload }) => call("subscriptions/upsert", { method: "POST", body: JSON.stringify(payload) }),
   async openOptions() {
     await chrome.runtime.openOptionsPage();

@@ -22,14 +22,33 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
 - **Nintendo:** abra os cartões de jogo virtuais em
   <https://accounts.nintendo.com/portal/vgcs>. A janela lê a lista assim que a
   página carrega (a própria página pede todos os cartões de uma vez).
-- **Xbox:** abra o seu perfil em <https://play.xbox.com> (avatar → Perfil, ou
-  `play.xbox.com/user/<gamertag>`). A janela espera a lista de conquistas
-  carregar (rola a página sozinha se precisar). **Sincronizar** manda os jogos
-  para a biblioteca (loja Microsoft Store), as conquistas e o gamerscore para
-  `POST /api/import/xbox-achievements` (lotes de 100; aparecem em /trofeus, aba
-  Xbox) e o Game Pass ativo para **Assinaturas** (serviço "Xbox Game Pass", com
-  validade e renovação automática; preço e período continuam os que você
-  cadastrou). O perfil só lista jogos que você já abriu.
+- **Xbox, jogos comprados**, duas fontes (leia as duas):
+  - a biblioteca do Xbox em
+    <https://play.xbox.com/library?tab=fullLibrary&view=grid&catalog=owned>
+    (Biblioteca → Meus jogos → De propriedade): o catálogo "owned" da conta;
+  - o histórico de pedidos da conta Microsoft em
+  <https://account.microsoft.com/billing/orders>. A janela lê os pedidos dos
+  últimos 7 anos (compras no console, no PC e códigos resgatados; assinaturas,
+  Game Pass e pedidos cancelados ficam de fora) e manda como loja Microsoft
+  Store. Nome com "Windows"/"(PC)" vira PC; o resto, Xbox Series X|S. Jogos em
+  disco não aparecem aí. O **Sincronizar** também grava o preço da última
+  cobrança do Game Pass em **Assinaturas**.
+
+  Cada página guarda a lista que leu (no `chrome.storage` da extensão). A
+  janela mostra **"na conta e fora das compras"**: jogos da conta escolhida, na
+  loja Microsoft Store, que não estão em nenhuma das listas lidas. **Remover**
+  (com confirmação) chama `POST /api/import/library/remove`: o jogo perde a
+  conta e, se ficar sem conta e sem nada marcado por você (terminado,
+  abandonado, backlog, instalado, observação), é apagado. Leia as duas fontes
+  antes de remover; a janela avisa quando só uma foi lida.
+- **Xbox, conquistas:** abra o seu perfil em <https://play.xbox.com> (avatar →
+  Perfil, ou `play.xbox.com/user/<gamertag>`). A janela espera a lista de
+  conquistas carregar (rola a página sozinha se precisar). **Sincronizar** manda
+  as conquistas e o gamerscore para `POST /api/import/xbox-achievements` (lotes
+  de 100; aparecem em /trofeus, aba Xbox) e o Game Pass ativo para
+  **Assinaturas** (serviço "Xbox Game Pass", plano PC/Ultimate/Essential, com
+  validade e renovação automática). Daqui não sai nenhum jogo para a biblioteca:
+  ter jogado não é ter comprado.
 
 Na janela:
 
@@ -62,7 +81,12 @@ o `hook.js` acha o `QueryClient` do React Query pela árvore do React e lê as
 consultas `gameProgressFull` (todos os jogos com conquistas), `people/person`
 (gamertag, gamerscore, avatar), `userTitleHistoryWithAchievementsProgress`
 (aparelhos dos ~20 jogos recentes: `0` console, `4` PC) e `bulkEntitlements`
-(`CFQ7TTC0KGQ8` = Game Pass Ultimate). Plataforma: conquistas versão 1 → Xbox 360;
-jogado só no PC → PC; o resto → Xbox Series X|S. Só esses campos saem da página.
+(`CFQ7TTC0KGQ8` = PC Game Pass, `CFQ7TTC0KHS0` = Ultimate). Plataforma das
+conquistas: versão 1 → Xbox 360; jogado só no PC → PC; o resto → Xbox Series X|S.
+
+O histórico de pedidos vem de `GET /billing/orders/list?period=SevenYears…`
+(paginado por `continuationToken`), chamado com a sessão da página; do pedido só
+saem título, tipo, produto, estado, preço e imagem (nada de endereço ou pagamento).
+`isSubscription` vem `false` até nas assinaturas: o tipo (`itemTypeName`) é que vale.
 
 Os links para as páginas ficam no popup da extensão (clique no ícone).

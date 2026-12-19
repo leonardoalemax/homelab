@@ -109,6 +109,11 @@ Filtro: `account`.
                        cria a conta se não existir; jogo novo entra com esses dados; jogo existente (mesmo título
                        normalizado na loja: sem ™, acento, caixa ou sufixos de edição) só ganha a conta, o console
                        e a capa se faltar. Com o IGDB configurado e jogos novos, dispara o sync de tempos
+    POST /api/import/library/remove   tira uma conta de jogos de uma loja (a extensão usa para os jogos da
+                       conta que não estão em nenhuma lista de compras): {"store", "account", "titles": [...]}.
+                       Jogo que fica sem conta e sem nada marcado à mão (terminado, abandonado, backlog,
+                       instalado, observação) é apagado; os outros só perdem a conta.
+                       Resposta: {account, store, unlinked, deleted, not_found}
     POST /api/sync/ttb[?retry=true]   preenche hours_to_beat pelo IGDB (tempo "normal") nos jogos sem
                        horas, exceto demos, e liga ao IGDB (pelo título) os que já têm horas mas não têm ligação; no fim
                        baixa pro cache os jogos do IGDB ligados que ainda não estão lá.

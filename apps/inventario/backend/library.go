@@ -154,3 +154,82 @@ func (s *server) importLibraryTx(ctx context.Context, store, account, accountPla
 	})
 	return res, err
 }
+
+type pruneResult struct {
+	Account  string   `json:"account"`
+	Store    string   `json:"store"`
+	Unlinked []string `json:"unlinked"`  // perderam a conta, mas continuam (outra conta ou dados seus)
+	Deleted  []string `json:"deleted"`   // sem conta nenhuma e sem dados seus: apagados
+	NotFound []string `json:"not_found"` // não estavam nessa loja com essa conta
+}
+
+// keepsUserData diz se o jogo tem algo que você marcou à mão (não some sozinho).
+func keepsUserData(g Game) bool {
+	return g.Finished || g.Abandoned || g.Backlog || g.Installed || strings.TrimSpace(g.Notes) != ""
+}
+
+// POST /api/import/library/remove
+//
+//	{"store": "Microsoft Store", "account": "LeuAlemax87", "titles": ["..."]}
+//
+// Tira a conta dos jogos dessa loja (título normalizado). Jogo que fica sem
+// conta e não tem nada marcado por você (terminado, abandonado, backlog,
+// instalado, observação) é apagado; os outros só perdem a conta.
+func (s *server) removeLibraryGames(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Store   string   `json:"store"`
+		Account string   `json:"account"`
+		Titles  []string `json:"titles"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Store, body.Account = strings.TrimSpace(body.Store), strings.TrimSpace(body.Account)
+	if body.Store == "" || body.Account == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "store e account são obrigatórios"})
+		return
+	}
+	res := pruneResult{Account: body.Account, Store: body.Store, Unlinked: []string{}, Deleted: []string{}, NotFound: []string{}}
+	ctx := r.Context()
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		idx, err := loadLibraryIndex(ctx, tx, body.Store)
+		if err != nil {
+			return err
+		}
+		for _, t := range body.Titles {
+			g, ok := idx[normTitle(t)]
+			if !ok || !contains(g.Accounts, body.Account) {
+				res.NotFound = append(res.NotFound, t)
+				continue
+			}
+			rest := []string{}
+			for _, a := range g.Accounts {
+				if a != body.Account {
+					rest = append(rest, a)
+				}
+			}
+			if len(rest) == 0 && !keepsUserData(g) {
+				if _, err := tx.Exec(ctx, `DELETE FROM games WHERE id = $1`, g.ID); err != nil {
+					return fmt.Errorf("%s: %w", g.Title, err)
+				}
+				res.Deleted = append(res.Deleted, g.Title)
+				continue
+			}
+			if _, err := tx.Exec(ctx, `UPDATE games SET accounts = $2, updated_at = now() WHERE id = $1`, g.ID, rest); err != nil {
+				return fmt.Errorf("%s: %w", g.Title, err)
+			}
+			res.Unlinked = append(res.Unlinked, g.Title)
+		}
+		return nil
+	})
+	reply(w, res, err)
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

@@ -74,14 +74,34 @@
     const history = data((q) => q[0] === "user" && q[1] === "active" && /userTitleHistoryWithAchievementsProgress/.test(k(q)));
     // a lista completa de jogos só carrega quando a seção de conquistas aparece:
     // rola a página até o fim para o app buscá-la (o painel pergunta de novo em 2s)
-    if (person && !progress) {
+    if (person && !progress && location.pathname.startsWith("/user")) {
       document.querySelectorAll("body *").forEach((el) => {
         if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
       });
       window.scrollTo(0, document.documentElement.scrollHeight);
     }
+    // biblioteca (play.xbox.com/library): o catálogo "owned" são os jogos
+    // comprados; nome, arte e plataformas vêm dos itens montados da biblioteca
+    const catalogs = data((q) => q[0] === "user" && /"resolveCatalogs"\]$/.test(k(q)));
+    const owned = catalogs?.find((c) => c.id === "owned");
+    const products = {};
+    for (const q of all) {
+      if (!/"assembledItems"|"fullLibrarySnapshotSource"/.test(k(q.queryKey)) || !Array.isArray(q.state.data)) continue;
+      for (const it of q.state.data) {
+        const b = it?.basicProductInfo;
+        if (!b || products[it.productId]) continue;
+        const arts = Object.values(b.keyArts || {});
+        const art = arts.find((a) => a.imagePurpose === 2) || arts[0];
+        products[it.productId] = { title: b.title, art: art?.uri, platforms: Object.keys(b.skuPackages || {}) };
+      }
+    }
     // só os campos que a extensão usa (sem tokens nem o resto do estado do app)
     return {
+      owned: owned && {
+        total: owned.totalCount,
+        ids: (owned.previewEntries || []).map((e) => e.productId),
+        products,
+      },
       person: person && {
         xuid: person.xuid,
         gamertag: person.gamertag?.uniqueGamertag || person.gamertag?.base,
@@ -110,6 +130,43 @@
     };
   }
 
+  // Conta Microsoft (account.microsoft.com/billing/orders): o histórico de
+  // pedidos dos últimos 7 anos, página a página (continuationToken), com a
+  // sessão da página. Só os campos do item saem daqui (nada de endereço,
+  // pagamento ou nota fiscal).
+  async function msOrders() {
+    const base =
+      "/billing/orders/list?period=SevenYears&orderTypeFilter=All&filterChangeCount=1&isInD365Orders=true&isPiDetailsRequired=false&timeZoneOffsetMinutes=" +
+      new Date().getTimezoneOffset();
+    const items = [];
+    let token = null;
+    for (let page = 0; page < 200; page++) {
+      const r = await origFetch(base + (token ? "&continuationToken=" + encodeURIComponent(token) : ""), {
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status} no histórico de pedidos`);
+      const j = await r.json();
+      for (const o of j.orders || [])
+        for (const it of o.items || [])
+          items.push({
+            date: o.localSubmittedDate,
+            title: it.localTitle,
+            type: it.itemTypeName,
+            subscription: Boolean(it.isSubscription) || /subscription/i.test(it.itemTypeName || ""),
+            productId: it.productId,
+            state: it.itemState,
+            canceled: Boolean(it.isCanceled),
+            price: it.totalListPrice,
+            link: it.productOrParentLink,
+            logo: it.logoLink,
+          });
+      token = j.continuationToken;
+      if (!token) break;
+    }
+    return items;
+  }
+
   // Pedidos do painel: buscar todas as páginas de uma URL já vista.
   window.addEventListener("message", async (ev) => {
     const m = ev.data;
@@ -122,6 +179,16 @@
         res = { error: String(e.message || e) };
       }
       window.postMessage({ __inventario: "xbox-snapshot-result", id: m.id, ...res }, ORIGIN);
+      return;
+    }
+    if (m.__inventario === "ms-orders") {
+      let res;
+      try {
+        res = { items: await msOrders() };
+      } catch (e) {
+        res = { error: String(e.message || e) };
+      }
+      window.postMessage({ __inventario: "ms-orders-result", id: m.id, ...res }, ORIGIN);
       return;
     }
     if (m.__inventario !== "fetch-all") return;

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Inventário de jogos — sync PSN/Nintendo/Xbox",
   "version": "0.2.0",
-  "description": "Lê a biblioteca da PSN, os cartões de jogo virtuais da Nintendo e o perfil do Xbox (conquistas, jogos e Game Pass) e sincroniza com o inventário do homelab.",
+  "description": "Lê a biblioteca da PSN, os cartões de jogo virtuais da Nintendo, as compras da Microsoft Store e o perfil do Xbox (conquistas e Game Pass) e sincroniza com o inventário do homelab.",
   "permissions": [
     "storage"
   ],
@@ -23,7 +23,8 @@
       "matches": [
         "https://library.playstation.com/*",
         "https://accounts.nintendo.com/portal/vgcs*",
-        "https://play.xbox.com/*"
+        "https://play.xbox.com/*",
+        "https://account.microsoft.com/billing/orders*"
       ],
       "js": [
         "hook.js"
@@ -35,7 +36,8 @@
       "matches": [
         "https://library.playstation.com/*",
         "https://accounts.nintendo.com/portal/vgcs*",
-        "https://play.xbox.com/*"
+        "https://play.xbox.com/*",
+        "https://account.microsoft.com/billing/orders*"
       ],
       "js": [
         "sources.js",
