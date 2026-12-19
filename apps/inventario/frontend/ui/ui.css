@@ -212,6 +212,17 @@
 .ui-keystack__card--back .ui-keycard { filter: drop-shadow(0 1px 3px rgb(15 20 30 / 0.18)); }
 .ui-keystack--dim { opacity: 0.5; }
 
+/* troféus da PSN */
+.ui-trophies { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; }
+.ui-trophy { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.ui-trophies--sm .ui-trophy { font-size: 12.5px; gap: 3px; }
+.ui-trophy svg { flex: none; }
+.ui-trophy--platinum svg { color: var(--trophy-platinum); }
+.ui-trophy--gold svg { color: var(--trophy-gold); }
+.ui-trophy--silver svg { color: var(--trophy-silver); }
+.ui-trophy--bronze svg { color: var(--trophy-bronze); }
+.ui-trophy--pending .ui-trophy__n { color: var(--text-3); font-weight: 600; }
+
 @media (prefers-reduced-motion: reduce) {
   .ui-btn, .ui-toggle { transition: none; }
 }

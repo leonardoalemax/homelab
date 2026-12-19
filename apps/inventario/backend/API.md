@@ -115,6 +115,15 @@ Filtro: `account`.
                        Roda em segundo plano (202); nunca sobrescreve horas existentes.
                        retry=true reconsulta os que o IGDB não tinha
     GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, linked, cached, matched, not_found
+    POST /api/sync/trophies   lê os troféus da PSN de cada conta em PSN_NPSSO (um NPSSO por conta): nível,
+                       contagem por tipo e a lista de jogos com troféus. Cria/atualiza a conta (onlineId,
+                       plataforma "PSN", avatar). Responde {accounts: [{account, titles, trophy_level}],
+                       errors: ["conta: motivo"]}; uma conta com erro (ex.: NPSSO vencido) não impede as
+                       outras. 409 se já houver um sync rodando; 502 se nenhuma conta deu certo
+    GET  /api/trophies[?account=nome]   {accounts: [{account, trophy_level, progress, tier, platinum, gold,
+                       silver, bronze, games, synced_at, avatar_url}], titles: [{account, name, icon_url,
+                       platforms, progress, defined_*/earned_* (platinum, gold, silver, bronze),
+                       last_updated, np_communication_id}]}, jogos mais recentes primeiro
 
 ## Exemplos
 

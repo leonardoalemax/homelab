@@ -115,3 +115,40 @@ SELECT g.*,
        i.release_date AS release_date
 FROM games g
 LEFT JOIN igdb_games i ON i.id = g.igdb_id;
+
+-- Troféus da PSN (sync em POST /api/sync/trophies). Uma linha por conta com
+-- o resumo (nível e contagem) e uma por jogo com troféus da conta.
+CREATE TABLE IF NOT EXISTS psn_trophy_accounts (
+    account       TEXT PRIMARY KEY,        -- = accounts.name (onlineId da PSN)
+    account_id    TEXT NOT NULL DEFAULT '',
+    avatar_url    TEXT,
+    trophy_level  INT NOT NULL DEFAULT 0,
+    progress      INT NOT NULL DEFAULT 0,  -- % até o próximo nível
+    tier          INT NOT NULL DEFAULT 0,
+    platinum      INT NOT NULL DEFAULT 0,
+    gold          INT NOT NULL DEFAULT 0,
+    silver        INT NOT NULL DEFAULT 0,
+    bronze        INT NOT NULL DEFAULT 0,
+    synced_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS psn_trophy_titles (
+    account              TEXT NOT NULL,
+    np_communication_id  TEXT NOT NULL,
+    np_service_name      TEXT NOT NULL DEFAULT 'trophy',
+    name                 TEXT NOT NULL,
+    icon_url             TEXT,
+    platforms            TEXT[] NOT NULL DEFAULT '{}',
+    progress             INT NOT NULL DEFAULT 0,
+    defined_platinum     INT NOT NULL DEFAULT 0,
+    defined_gold         INT NOT NULL DEFAULT 0,
+    defined_silver       INT NOT NULL DEFAULT 0,
+    defined_bronze       INT NOT NULL DEFAULT 0,
+    earned_platinum      INT NOT NULL DEFAULT 0,
+    earned_gold          INT NOT NULL DEFAULT 0,
+    earned_silver        INT NOT NULL DEFAULT 0,
+    earned_bronze        INT NOT NULL DEFAULT 0,
+    last_updated         TIMESTAMPTZ,
+    PRIMARY KEY (account, np_communication_id)
+);
+CREATE INDEX IF NOT EXISTS psn_trophy_titles_updated_idx ON psn_trophy_titles (last_updated DESC);

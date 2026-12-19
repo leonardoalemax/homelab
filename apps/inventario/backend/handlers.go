@@ -37,6 +37,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sync/ttb", s.ttbStatus)
 	mux.HandleFunc("POST /api/sync/ttb", s.ttbStart)
 	mux.HandleFunc("GET /api/igdb/search", s.igdbSearch)
+	mux.HandleFunc("GET /api/trophies", s.trophies)
+	mux.HandleFunc("POST /api/sync/trophies", s.syncTrophies)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")
@@ -225,6 +227,9 @@ func (s *server) meta(w http.ResponseWriter, r *http.Request) {
 	}
 	if igdbConfigured() {
 		out["integrations"] = append(out["integrations"], "igdb")
+	}
+	if psnConfigured() {
+		out["integrations"] = append(out["integrations"], "psn")
 	}
 	reply(w, out, nil)
 }

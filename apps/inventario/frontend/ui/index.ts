@@ -16,3 +16,4 @@ export { SearchField } from "./SearchField";
 export { SegmentedControl, type SegmentOption } from "./SegmentedControl";
 export { StatusToggles, type StatusField, type StatusValue } from "./StatusToggles";
 export { ThemeToggle } from "./ThemeToggle";
+export { TrophyCounts, type TrophyKind } from "./TrophyCounts";

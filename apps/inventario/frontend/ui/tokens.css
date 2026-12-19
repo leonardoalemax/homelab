@@ -43,6 +43,11 @@
   --plat-sw1: #e3262f;
   --plat-sw2: #a3122a;
   --plat-pc: #3a4a63;
+  /* troféus da PSN */
+  --trophy-platinum: #6f8fb6;
+  --trophy-gold: #b8860b;
+  --trophy-silver: #7d8794;
+  --trophy-bronze: #a0602f;
 }
 
 [data-theme="dark"] {
@@ -83,6 +88,10 @@
   --plat-sw1: #e8414a;
   --plat-sw2: #b82a40;
   --plat-pc: #5b6b85;
+  --trophy-platinum: #a9c3e6;
+  --trophy-gold: #e2b33c;
+  --trophy-silver: #b7c0cc;
+  --trophy-bronze: #cf8a57;
 }
 
 :root {

@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/backlog", label: "Backlog" },
   { href: "/jogos", label: "Coleção" },
+  { href: "/trofeus", label: "Troféus" },
   { href: "/contas", label: "Contas" },
   { href: "/consoles", label: "Consoles" },
   { href: "/assinaturas", label: "Assinaturas" },

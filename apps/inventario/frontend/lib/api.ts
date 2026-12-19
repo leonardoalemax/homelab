@@ -81,6 +81,43 @@ export type Stats = {
 
 export type Meta = Record<string, string[]>;
 
+/** Resumo de troféus de uma conta da PSN (GET /api/trophies). */
+export type TrophyAccount = {
+  account: string;
+  account_id: string;
+  avatar_url: string | null;
+  trophy_level: number;
+  progress: number;
+  tier: number;
+  platinum: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  games: number;
+  synced_at: string;
+};
+
+/** Um jogo com troféus de uma conta. */
+export type TrophyTitle = {
+  account: string;
+  np_communication_id: string;
+  name: string;
+  icon_url: string | null;
+  platforms: string[];
+  progress: number;
+  defined_platinum: number;
+  defined_gold: number;
+  defined_silver: number;
+  defined_bronze: number;
+  earned_platinum: number;
+  earned_gold: number;
+  earned_silver: number;
+  earned_bronze: number;
+  last_updated: string | null;
+};
+
+export type Trophies = { accounts: TrophyAccount[]; titles: TrophyTitle[] };
+
 export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {

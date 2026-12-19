@@ -17,6 +17,9 @@ services:
             # Tempo pra terminar via IGDB (opcional): app em https://dev.twitch.tv/console/apps
             - IGDB_CLIENT_ID=${INVENTARIO_IGDB_CLIENT_ID:-}
             - IGDB_CLIENT_SECRET=${INVENTARIO_IGDB_CLIENT_SECRET:-}
+            # Troféus da PSN (opcional): um NPSSO por conta, separados por vírgula
+            # (com a conta logada: https://ca.account.sony.com/api/v1/ssocookie)
+            - PSN_NPSSO=${INVENTARIO_PSN_NPSSO:-}
         volumes:
             - ../../apps/inventario/seed:/seed:ro
         ports:

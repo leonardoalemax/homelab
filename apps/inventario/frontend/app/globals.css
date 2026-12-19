@@ -256,3 +256,23 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
   .card-tile .ui-keycard { transition: none; }
 }
 .row-title { font-weight: 700; }
+
+/* troféus */
+.trophy-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.trophy-account { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.trophy-account:hover { border-color: var(--line-strong); }
+.trophy-account[aria-pressed="true"] { border-color: var(--info); box-shadow: 0 0 0 2px var(--info-bg), var(--shadow); }
+.trophy-account__head { display: flex; align-items: center; gap: 12px; }
+.trophy-account__head > div:nth-child(2) { flex: 1; min-width: 0; }
+.trophy-account__avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; background: var(--raised); border: 2px solid var(--plat-ps5); }
+.trophy-account__name { font-family: var(--font-display); font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
+.trophy-account__level { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--font-display); font-weight: 900; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.trophy-account__level span { font-family: var(--font-body); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin-bottom: 4px; }
+.trophy-filters .ui-tabs { flex: 1 1 100%; }
+.trophy-game { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+.trophy-game__icon { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; background: var(--raised); border: 1px solid var(--line); }
+.trophy-game__name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.trophy-progress { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+.trophy-progress .ui-progress { flex: 1; }
+.trophy-progress > span { font-weight: 700; font-variant-numeric: tabular-nums; width: 40px; text-align: right; }
+.plain-list { margin: 0; padding-left: 18px; }
