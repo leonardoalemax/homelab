@@ -135,7 +135,30 @@ func (c *psnClient) login(ctx context.Context, npsso string) error {
 	return nil
 }
 
+// tentativas extras e a espera antes de cada uma, quando a PSN responde 5xx/429
+var psnRetryDelays = []time.Duration{2 * time.Second, 5 * time.Second}
+
+type psnRetryable struct{ error }
+
 func (c *psnClient) get(ctx context.Context, path string, out any) error {
+	for i := 0; ; i++ {
+		err := c.getOnce(ctx, path, out)
+		var r psnRetryable
+		if !errors.As(err, &r) {
+			return err
+		}
+		if i >= len(psnRetryDelays) {
+			return r.error
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(psnRetryDelays[i]):
+		}
+	}
+}
+
+func (c *psnClient) getOnce(ctx context.Context, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.apiBase+path, nil)
 	if err != nil {
 		return err
@@ -151,7 +174,11 @@ func (c *psnClient) get(ctx context.Context, path string, out any) error {
 	}
 	if res.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 300))
-		return fmt.Errorf("psn respondeu HTTP %d em %s: %s", res.StatusCode, strings.SplitN(path, "?", 2)[0], strings.TrimSpace(string(body)))
+		err := fmt.Errorf("psn respondeu HTTP %d em %s: %s", res.StatusCode, strings.SplitN(path, "?", 2)[0], strings.TrimSpace(string(body)))
+		if res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests {
+			return psnRetryable{err}
+		}
+		return err
 	}
 	return json.NewDecoder(res.Body).Decode(out)
 }

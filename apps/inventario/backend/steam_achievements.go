@@ -25,13 +25,39 @@ const steamAchievementWorkers = 8
 
 var errSteamNoStats = errors.New("jogo sem conquistas")
 
+// steamGameError: um jogo específico falhou (a Steam responde 5xx ou 429 para
+// alguns apps, ex.: jogos tirados da loja). Não derruba a conta: o jogo é
+// pulado e fica com os dados do sync anterior.
+type steamGameError struct{ msg string }
+
+func (e steamGameError) Error() string { return e.msg }
+
+// tentativas extras e a espera antes de cada uma (sobrescrito nos testes)
+var steamRetryDelays = []time.Duration{time.Second, 3 * time.Second}
+
+// playerAchievements com novas tentativas nos erros de um jogo só.
+func (c *steamClient) playerAchievements(ctx context.Context, steamID string, appID int) (int, int, *time.Time, error) {
+	for i := 0; ; i++ {
+		got, total, last, err := c.playerAchievementsOnce(ctx, steamID, appID)
+		var gerr steamGameError
+		if !errors.As(err, &gerr) || i >= len(steamRetryDelays) {
+			return got, total, last, err
+		}
+		select {
+		case <-ctx.Done():
+			return 0, 0, nil, ctx.Err()
+		case <-time.After(steamRetryDelays[i]):
+		}
+	}
+}
+
 type steamAchievement struct {
 	Achieved   int   `json:"achieved"`
 	UnlockTime int64 `json:"unlocktime"`
 }
 
-// playerAchievements devolve (desbloqueadas, total, último desbloqueio).
-func (c *steamClient) playerAchievements(ctx context.Context, steamID string, appID int) (int, int, *time.Time, error) {
+// playerAchievementsOnce devolve (desbloqueadas, total, último desbloqueio).
+func (c *steamClient) playerAchievementsOnce(ctx context.Context, steamID string, appID int) (int, int, *time.Time, error) {
 	q := url.Values{"steamid": {steamID}, "appid": {fmt.Sprint(appID)}, "key": {c.key}, "format": {"json"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/ISteamUserStats/GetPlayerAchievements/v1/?"+q.Encode(), nil)
 	if err != nil {
@@ -39,7 +65,10 @@ func (c *steamClient) playerAchievements(ctx context.Context, steamID string, ap
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		return 0, 0, nil, fmt.Errorf("steam: %w", err)
+		if ctx.Err() != nil {
+			return 0, 0, nil, ctx.Err()
+		}
+		return 0, 0, nil, steamGameError{fmt.Sprintf("app %d: %v", appID, err)}
 	}
 	defer res.Body.Close()
 	var body struct {
@@ -60,7 +89,7 @@ func (c *steamClient) playerAchievements(ctx context.Context, steamID string, ap
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
 		return 0, 0, nil, errors.New("steam recusou a STEAM_API_KEY (inválida ou revogada)")
 	case res.StatusCode != http.StatusOK || !body.PlayerStats.Success:
-		return 0, 0, nil, fmt.Errorf("steam respondeu HTTP %d nas conquistas do app %d", res.StatusCode, appID)
+		return 0, 0, nil, steamGameError{fmt.Sprintf("app %d: HTTP %d", appID, res.StatusCode)}
 	}
 	achieved, last := 0, int64(0)
 	for _, a := range body.PlayerStats.Achievements {
@@ -110,9 +139,10 @@ type achievementAccount struct {
 }
 
 type steamAchFetched struct {
-	player steamPlayer
-	level  int
-	titles []achievementTitle
+	player  steamPlayer
+	level   int
+	titles  []achievementTitle
+	skipped []steamGame // falharam mesmo depois das novas tentativas
 }
 
 func (c *steamClient) fetchAchievements(ctx context.Context, id string) (steamAchFetched, error) {
@@ -152,6 +182,8 @@ func (c *steamClient) fetchAchievements(ctx context.Context, id string) (steamAc
 				mu.Lock()
 				switch {
 				case errors.Is(err, errSteamNoStats) || (err == nil && total == 0):
+				case errors.As(err, new(steamGameError)):
+					f.skipped = append(f.skipped, g)
 				case err != nil:
 					if firstErr == nil {
 						firstErr = err
@@ -213,6 +245,18 @@ func (s *server) syncAchievements(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, fmt.Sprintf("%s: %v", who, err))
 			continue
 		}
+		if len(f.skipped) > 0 {
+			names := make([]string, 0, 5)
+			for i, g := range f.skipped {
+				if i == 5 {
+					names = append(names, "…")
+					break
+				}
+				names = append(names, g.library().Title)
+			}
+			errs = append(errs, fmt.Sprintf("%s: a Steam não respondeu as conquistas de %d jogo(s), que ficaram com os dados do sync anterior: %s",
+				f.player.Name, len(f.skipped), strings.Join(names, ", ")))
+		}
 		n := 0
 		for _, t := range f.titles {
 			n += t.Achieved
@@ -253,12 +297,26 @@ func saveAchievements(ctx context.Context, tx pgx.Tx, steamID string, f steamAch
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM steam_achievement_titles WHERE account = $1", name); err != nil {
+	// some o que não veio neste sync, exceto os jogos pulados por erro (ficam como estavam)
+	keep := make([]int, 0, len(f.skipped))
+	for _, g := range f.skipped {
+		keep = append(keep, g.AppID)
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM steam_achievement_titles WHERE account = $1 AND NOT (app_id = ANY($2))", name, keep); err != nil {
 		return err
 	}
 	_, err = tx.CopyFrom(ctx, pgx.Identifier{"steam_achievement_titles"},
 		[]string{"account", "app_id", "name", "icon_url", "achieved", "total", "playtime_minutes", "last_unlocked"},
 		pgx.CopyFromRows(rows))
+	if err != nil {
+		return err
+	}
+	// totais pela tabela, contando os jogos pulados que ficaram do sync anterior
+	_, err = tx.Exec(ctx, `
+		UPDATE steam_achievement_accounts a SET
+			achievements = (SELECT coalesce(sum(achieved), 0) FROM steam_achievement_titles t WHERE t.account = a.account),
+			perfect_games = (SELECT count(*) FROM steam_achievement_titles t WHERE t.account = a.account AND t.total > 0 AND t.achieved = t.total)
+		WHERE a.account = $1`, name)
 	return err
 }
 
