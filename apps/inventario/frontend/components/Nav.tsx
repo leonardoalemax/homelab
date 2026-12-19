@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { listHref } from "@/lib/listQuery";
+import { Logo, ThemeToggle } from "@/ui";
 
 const LINKS = [
   { href: "/", label: "Dashboard" },
@@ -25,18 +26,24 @@ export function Nav() {
     router.push(listHref(href));
   }
   return (
-    <header className="nav">
-      <strong className="brand">Inventário</strong>
-      <nav>
-        {LINKS.map((l) => {
-          const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
-          return (
-            <Link key={l.href} href={l.href} className={active ? "active" : ""} onClick={(e) => open(e, l.href)}>
-              {l.label}
-            </Link>
-          );
-        })}
-      </nav>
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link href="/" aria-label="Inventário: início">
+          <Logo size={30} />
+        </Link>
+        <nav className="topnav" aria-label="Seções">
+          {LINKS.map((l) => {
+            const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+            return (
+              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} onClick={(e) => open(e, l.href)}>
+                {l.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <span className="topbar-spacer" />
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

@@ -1,0 +1,37 @@
+import { Meta, ColorPalette, ColorItem, Typeset } from "@storybook/addon-docs/blocks";
+
+<Meta title="Fundamentos/Cores e tipografia" />
+
+# Cores e tipografia
+
+Os componentes de `ui/` usam só as variáveis de `ui/tokens.css`. O tema claro é o padrão;
+o escuro entra com `data-theme="dark"` no `<html>` (o `ThemeToggle` grava a escolha no navegador).
+Use a barra de ferramentas **Tema** para ver tudo nos dois modos.
+
+## Claro
+
+<ColorPalette>
+  <ColorItem title="Superfícies" subtitle="fundo · cartão · elevado · linha" colors={{ bg: "#eef2f7", surface: "#ffffff", raised: "#f3f6fa", line: "#dce2eb" }} />
+  <ColorItem title="Texto" subtitle="principal · secundário · terciário" colors={{ text: "#1b2230", "text-2": "#4f596c", "text-3": "#5f6879" }} />
+  <ColorItem title="Destaque" subtitle="vermelho da marca · link" colors={{ accent: "#d42f3a", link: "#2a63d4" }} />
+  <ColorItem title="Status" subtitle="instalado · terminado · aviso · abandonado" colors={{ info: "#1f5fcc", ok: "#13794f", warn: "#7a5000", bad: "#b4232c" }} />
+  <ColorItem title="Plataformas" subtitle="PlayStation · Nintendo · PC/Steam" colors={{ ps: "#2f6fed", nin: "#d42f3a", pc: "#3a4a63" }} />
+</ColorPalette>
+
+## Escuro
+
+<ColorPalette>
+  <ColorItem title="Superfícies" colors={{ bg: "#10131a", surface: "#181c25", raised: "#222733", line: "#2d3342" }} />
+  <ColorItem title="Texto" colors={{ text: "#eef1f6", "text-2": "#b3bbcb", "text-3": "#949daf" }} />
+  <ColorItem title="Destaque" colors={{ accent: "#ff5b62", link: "#8fb2ff" }} />
+  <ColorItem title="Status" colors={{ info: "#8fb2ff", ok: "#4ade9b", warn: "#f5c451", bad: "#ff8a8f" }} />
+</ColorPalette>
+
+## Fontes
+
+- **Space Grotesk** — só o logotipo.
+- **Nunito** — títulos e números em destaque.
+- **Inter** — interface, tabelas e formulários.
+
+<Typeset fontFamily="var(--font-display)" fontWeight={900} fontSizes={[34, 24, 20]} sampleText="Backlog 148" />
+<Typeset fontFamily="var(--font-body)" fontSizes={[16, 14, 12]} sampleText="Hollow Knight · Switch · 27 h" />

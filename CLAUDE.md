@@ -76,13 +76,14 @@ Arquivo de referência: [`.env.example`](.env.example)
 =======
 | inventario-api | build `apps/inventario/backend` | 8079 | API Go do inventário de jogos; banco `inventario` no postgres; doc em `GET /api` |
 | inventario-web | build `apps/inventario/frontend` | 3080 | Front Next.js; proxy `/api/*` → API com `INVENTARIO_API_KEY` |
+| inventario-storybook | build `apps/inventario/frontend/Dockerfile.storybook` | 6006 | Storybook estático dos componentes `ui/` do front; `inventario-storybook.<domínio>` |
 >>>>>>> 237cb03 (feat: add inventario app (Go API + Next.js) replacing the games spreadsheet)
 
 ## Nginx — templates de virtual hosts
 
 Cada serviço exposto externamente tem um arquivo `.conf.template` em `services/infra/nginx/templates/`. As variáveis `${SERVER_DOMAIN}` e `${SERVER_LOCAL_IP}` são injetadas via env no container nginx.
 
-Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `inventario`, `inventario-api`.
+Templates existentes: `scrobbler`, `gitea`, `kavita`, `torrent`, `pokeapi`, `rdtclient`, `cfnview`, `gamesontherocks`, `inventario`, `inventario-api`, `inventario-storybook`.
 
 ## Apps remotos (`apps/remotes/`)
 

@@ -1,0 +1,83 @@
+/*
+ * Tokens do tema. Claro é o padrão; o escuro entra com data-theme="dark" no
+ * <html> (o ThemeToggle grava a escolha no localStorage).
+ * As fontes vêm de ui/fonts.ts (next/font) como variáveis CSS.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef2f7;
+  --surface: #ffffff;
+  --raised: #f3f6fa;
+  --hover: #e8edf4;
+  --line: #dce2eb;
+  --line-strong: #c5cdd9;
+  --text: #1b2230;
+  --text-2: #4f596c;
+  --text-3: #5f6879;
+  --accent: #d42f3a;
+  --accent-hover: #b8242f;
+  --on-accent: #ffffff;
+  --link: #2a63d4;
+  --info: #1f5fcc;
+  --info-bg: #e3ecfd;
+  --ok: #13794f;
+  --ok-bg: #ddf3e8;
+  --bad: #b4232c;
+  --bad-bg: #fbe3e4;
+  --warn: #7a5000;
+  --warn-bg: #fff1cc;
+  --ink: #1b2230;
+  --on-ink: #ffffff;
+  --case: #e4e8ee;
+  --groove: #c8cfd9;
+  --overlay: rgb(27 34 48 / 0.32);
+  --shadow: 0 1px 2px rgb(27 34 48 / 0.05), 0 6px 20px rgb(27 34 48 / 0.06);
+  --shadow-lg: 0 2px 6px rgb(27 34 48 / 0.08), 0 20px 48px rgb(27 34 48 / 0.16);
+  --ps: #2f6fed;
+  --nin: #d42f3a;
+  --pc: #3a4a63;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10131a;
+  --surface: #181c25;
+  --raised: #222733;
+  --hover: #2a303d;
+  --line: #2d3342;
+  --line-strong: #3d4455;
+  --text: #eef1f6;
+  --text-2: #b3bbcb;
+  --text-3: #949daf;
+  --accent: #ff5b62;
+  --accent-hover: #ff7a80;
+  --on-accent: #1a0a0b;
+  --link: #8fb2ff;
+  --info: #8fb2ff;
+  --info-bg: #1f2d4d;
+  --ok: #4ade9b;
+  --ok-bg: #15352a;
+  --bad: #ff8a8f;
+  --bad-bg: #3d1c20;
+  --warn: #f5c451;
+  --warn-bg: #3a3015;
+  --ink: #eef1f6;
+  --on-ink: #10131a;
+  --case: #2c323e;
+  --groove: #3d4555;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 20px 48px rgb(0 0 0 / 0.5);
+  --ps: #4a82f5;
+  --nin: #e5484f;
+  --pc: #5b6b85;
+}
+
+:root {
+  --font-body: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-nunito), "Nunito", var(--font-body);
+  --font-logo: var(--font-grotesk), "Space Grotesk", var(--font-body);
+  --radius: 14px;
+  --radius-lg: 20px;
+}

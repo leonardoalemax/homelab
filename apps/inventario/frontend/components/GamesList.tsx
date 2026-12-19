@@ -7,10 +7,10 @@ import { api, fmtHours, patch, type Account, type Game, type Meta } from "@/lib/
 import { useFetch } from "@/lib/hooks";
 import { listHref, rememberGamesList, rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
-import { Img } from "./Img";
 import { MultiSelect } from "./MultiSelect";
 import { IgdbLinkModal } from "./IgdbLinkModal";
 import { useTTBSync } from "./TTBSync";
+import { Button, ButtonLink, FilterTabs, KeyCard, PageHeader, Pill, PlatformBadge, SearchField, SegmentedControl, StatusToggles } from "@/ui";
 
 const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "igdb", "sort"] as const;
 // Progresso (instalado/terminado/abandonado), horas e IGDB são assunto do
@@ -104,15 +104,15 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
   const syncBusy = Boolean(steamStatus.busy) || ttb.running;
   const syncButton =
     steamEnabled || igdbEnabled ? (
-      <button
-        type="button"
-        className="btn"
+      <Button
+        variant="primary"
+        icon="sync"
         onClick={syncAll}
         disabled={syncBusy}
         title={[steamEnabled && "importa a biblioteca da Steam", igdbEnabled && "liga os jogos ao IGDB e busca tempos e datas de lançamento"].filter(Boolean).join(", depois ")}
       >
-        {steamStatus.busy ? "Steam…" : ttb.running ? `IGDB ${ttb.status!.done}/${ttb.status!.total}…` : "⟳ Sincronizar tudo"}
-      </button>
+        {steamStatus.busy ? "Steam…" : ttb.running ? `IGDB ${ttb.status!.done}/${ttb.status!.total}…` : "Sincronizar tudo"}
+      </Button>
     ) : null;
   const accountByName = useMemo(() => new Map((accounts ?? []).map((a) => [a.name, a])), [accounts]);
 
@@ -203,23 +203,25 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
             #{g.igdb_id}
           </span>
         )}
-        <button
-          type="button"
-          className="icon-btn"
+        <Button
+          variant="ghost"
+          size="sm"
           title={others.length ? "Trocar o jogo ligado no IGDB (de todos os itens)" : "Trocar o jogo ligado no IGDB"}
           onClick={() => setLinking({ game: g, others })}
         >
           trocar
-        </button>
+        </Button>
       </div>
     ) : needsLink(g) ? (
-      <button type="button" className="igdb-warn" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking({ game: g, others: [] })}>
-        ⚠ Ligar
-      </button>
+      <Button variant="warn" size="sm" icon="link" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking({ game: g, others: [] })}>
+        Ligar ao IGDB
+      </Button>
     ) : (
-      <button type="button" className="icon-btn" title="Demo sem ligação com o IGDB: clique para buscar" onClick={() => setLinking({ game: g, others: [] })}>
-        ligar
-      </button>
+      <div className="igdb-cell">
+        <Button variant="ghost" size="sm" title="Demo sem ligação com o IGDB: clique para buscar" onClick={() => setLinking({ game: g, others: [] })}>
+          ligar
+        </Button>
+      </div>
     );
 
   async function setBacklog(game: Game, on: boolean) {
@@ -275,12 +277,14 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
   // Na coleção, quem já está no backlog mostra a marca o tempo todo; o resto
   // ganha "+ Backlog" ao passar o mouse. No backlog, o botão é só para tirar.
   const backlogButton = (g: Game) => {
-    const label = isBacklog ? "Tirar" : g.backlog ? "No backlog ✓" : "+ Backlog";
-    const title = isBacklog || g.backlog ? "Tirar do backlog (continua na coleção)" : "Adicionar ao backlog";
+    const inBacklog = isBacklog || g.backlog;
+    const title = inBacklog ? "Tirar do backlog (continua na coleção)" : "Adicionar ao backlog";
     return (
-      <button
-        type="button"
-        className={`icon-btn ${!isBacklog && g.backlog ? "show" : ""}`}
+      <Button
+        variant={isBacklog ? "ghost" : g.backlog ? "secondary" : "ghost"}
+        size="sm"
+        icon={isBacklog ? "x" : g.backlog ? "check" : "plus"}
+        className={!isBacklog && g.backlog ? "keep" : ""}
         title={title}
         aria-label={`${title}: ${g.title}`}
         onClick={(e) => {
@@ -288,8 +292,8 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
           setBacklog(g, !g.backlog);
         }}
       >
-        {label}
-      </button>
+        {isBacklog ? "Tirar" : g.backlog ? "No backlog" : "Backlog"}
+      </Button>
     );
   };
 
@@ -300,12 +304,13 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
       ))}
     </div>
   );
-  const platformBadges = (list: string[]) =>
-    list.map((p) => (
-      <span key={p} className={`badge p-${slug(p)}`}>
-        {p}
-      </span>
-    ));
+  const platformBadges = (list: string[]) => (
+    <div className="badges">
+      {list.map((p) => (
+        <PlatformBadge key={p} platform={p} />
+      ))}
+    </div>
+  );
 
   const multi = (key: string, label: string, options: string[] = []) => (
     <MultiSelect label={label} options={options} value={params.getAll(key)} onChange={(v) => setFilter(key, v)} />
@@ -323,66 +328,73 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
     );
   };
 
+  // abas de status do backlog: cada uma é uma combinação dos filtros da URL
+  const flagKeys = ["finished", "abandoned", "installed", "igdb"] as const;
+  const activeTab = STATUS_TABS.find((t) => flagKeys.every((k) => (params.get(k) ?? "") === (t.set[k] ?? "")))?.value ?? "";
+  const pickTab = (v: string) => {
+    const tab = STATUS_TABS.find((t) => t.value === v)!;
+    setParams(Object.fromEntries(flagKeys.map((k) => [k, tab.set[k] ?? ""])));
+  };
+
+  const status = (g: { installed: boolean; finished: boolean; abandoned: boolean }, onToggle: (f: Flag) => void, name: string, mixed?: Partial<Record<Flag, string>>) => (
+    <StatusToggles value={g} onToggle={onToggle} name={name} mixed={mixed} />
+  );
+
   return (
     <>
-      <div className="page-head">
-        <h1>{isBacklog ? "Backlog" : "Coleção"}</h1>
-        <div className="head-actions">
-          {syncButton}
-          <Link className="btn primary" href={isBacklog ? "/jogos/novo?backlog=true" : "/jogos/novo"}>
-            + Novo jogo
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={isBacklog ? "Backlog" : "Coleção"}
+        subtitle={
+          isBacklog ? (
+            <>
+              Os jogos que você pretende jogar; são eles que contam no dashboard. Adicione mais pela <Link href={listHref("/jogos")}>coleção</Link>.
+            </>
+          ) : (
+            "Tudo o que você tem, de qualquer tipo e licença. Use “Backlog” nos jogos que pretende jogar."
+          )
+        }
+        actions={
+          <>
+            {syncButton}
+            <ButtonLink variant="secondary" icon="plus" href={isBacklog ? "/jogos/novo?backlog=true" : "/jogos/novo"}>
+              Novo jogo
+            </ButtonLink>
+          </>
+        }
+      />
       {ttb.panel}
       {steamStatus.msg ? <p className={`ttb-msg ${steamStatus.error ? "error" : "notice"}`}>{steamStatus.msg}</p> : null}
-      <p className="muted small">
-        {isBacklog ? (
-          <>
-            Os jogos que você pretende jogar; são eles que contam no dashboard. Adicione mais pela <Link href={listHref("/jogos")}>coleção</Link>.
-          </>
-        ) : (
-          "Tudo o que você tem, de qualquer tipo e licença. Use “+ Backlog” nos jogos que pretende jogar."
-        )}
-      </p>
+
+      {isBacklog ? (
+        <div className="status-tabs">
+          <FilterTabs
+            label="Status"
+            value={activeTab}
+            onChange={pickTab}
+            tabs={STATUS_TABS.map((t) => ({
+              value: t.value,
+              label: t.label,
+              tone: t.value === "sem-igdb" ? "warn" : undefined,
+              count: t.value === "sem-igdb" && activeTab === "" && unlinked ? unlinked : null,
+            }))}
+          />
+        </div>
+      ) : null}
 
       <div className="filters">
-        <input type="search" placeholder="Buscar título…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchField label="Buscar título" placeholder="Buscar título…" value={q} onChange={(e) => setQ(e.target.value)} />
         {multi("platform", "Todos os consoles", meta.platforms)}
         {multi("store", "Todas as lojas", meta.stores)}
         {multi("modality", "Todas as modalidades", meta.modalities)}
         {multi("account", "Todas as contas", meta.accounts)}
-        {isBacklog ? (
-          <>
-            <select value={params.get("finished") ?? ""} onChange={(e) => setFilter("finished", e.target.value)}>
-              <option value="">Terminado?</option>
-              <option value="true">Terminados</option>
-              <option value="false">Não terminados</option>
-            </select>
-            <select value={params.get("abandoned") ?? ""} onChange={(e) => setFilter("abandoned", e.target.value)}>
-              <option value="">Abandonado?</option>
-              <option value="true">Abandonados</option>
-              <option value="false">Não abandonados</option>
-            </select>
-            <select value={params.get("installed") ?? ""} onChange={(e) => setFilter("installed", e.target.value)}>
-              <option value="">Instalado?</option>
-              <option value="true">Instalados</option>
-              <option value="false">Não instalados</option>
-            </select>
-            <select value={params.get("igdb") ?? ""} onChange={(e) => setFilter("igdb", e.target.value)}>
-              <option value="">IGDB?</option>
-              <option value="true">Ligados ao IGDB</option>
-              <option value="false">Sem ligação</option>
-            </select>
-          </>
-        ) : (
-          <select value={params.get("backlog") ?? ""} onChange={(e) => setFilter("backlog", e.target.value)}>
+        {isBacklog ? null : (
+          <select aria-label="No backlog?" value={params.get("backlog") ?? ""} onChange={(e) => setFilter("backlog", e.target.value)}>
             <option value="">No backlog?</option>
             <option value="true">No backlog</option>
             <option value="false">Fora do backlog</option>
           </select>
         )}
-        <select value={params.get("sort") ?? ""} onChange={(e) => setFilter("sort", e.target.value)}>
+        <select aria-label="Ordenar" value={params.get("sort") ?? ""} onChange={(e) => setFilter("sort", e.target.value)}>
           {SORTS.filter(([v]) => (isBacklog ? v !== "-backlog" : !PROGRESS.has(v))).map(([v, l]) => (
             <option key={v} value={v}>
               {l}
@@ -391,209 +403,218 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
           {/* ordenação vinda de um clique no cabeçalho sem item equivalente no select */}
           {params.get("sort") && !SORTS.some(([v]) => v === params.get("sort")) ? <option value={params.get("sort")!}>Ordem da coluna</option> : null}
         </select>
-        <div className="segmented">
-          <button className={view === "table" ? "on" : ""} onClick={() => changeView("table")}>
-            Lista
-          </button>
-          <button className={view === "grid" ? "on" : ""} onClick={() => changeView("grid")}>
-            Capas
-          </button>
-        </div>
+        <SegmentedControl
+          label="Visualização"
+          value={view}
+          onChange={changeView}
+          options={[
+            { value: "table", label: "Lista", icon: "list" },
+            { value: "grid", label: "Capas", icon: "grid" },
+          ]}
+        />
       </div>
 
       {error ? <p className="error">{error}</p> : null}
-      <p className="muted small">
-        {loading && !games ? "Carregando…" : `${groups.length} jogos${groups.length !== itemCount ? ` (${itemCount} itens da coleção)` : ""}${isBacklog ? ` · ${fmtHours(totalHours)} pra terminar os que faltam` : ""}`}
+      <p className="list-meta">
+        <span>
+          {loading && !games
+            ? "Carregando…"
+            : `${groups.length} jogos${groups.length !== itemCount ? ` (${itemCount} itens da coleção)` : ""}${isBacklog ? ` · ${fmtHours(totalHours)} pra terminar os que faltam` : ""}`}
+        </span>
         {isBacklog && unlinked && params.get("igdb") !== "false" ? (
-          <>
-            {" · "}
-            <button type="button" className="linklike warn" onClick={() => setFilter("igdb", "false")}>
-              ⚠ {unlinked} sem ligação com o IGDB
-            </button>
-          </>
+          <button type="button" className="linklike warn" onClick={() => setFilter("igdb", "false")}>
+            {unlinked} sem ligação com o IGDB
+          </button>
         ) : null}
         {hasFilters ? (
-          <>
-            {" · "}
-            <button type="button" className="linklike" onClick={clearFilters}>
-              limpar filtros
-            </button>
-          </>
+          <button type="button" className="linklike" onClick={clearFilters}>
+            limpar filtros
+          </button>
         ) : null}
       </p>
 
       {view === "grid" ? (
-        <div className="grid">
+        <div className="card-grid">
           {groups.map((grp) => {
             const g = grp.main;
             const a = summary(grp);
             return (
-              <div key={grp.key} className="tile-wrap">
-                <Link href={`/jogos/${g.id}`} className={`tile ${progressClass(a)}`}>
-                  {shownCover(g) ? <img src={shownCover(g)!} alt="" loading="lazy" /> : <div className="noimg">{shownTitle(g)}</div>}
-                  <div className="tile-title" title={storeTitle(g)}>
-                    {shownTitle(g)}
-                  </div>
-                  <div className="tile-sub">
-                    {isBacklog && a.abandoned ? "Abandonado · " : ""}
-                    {a.platforms.join(", ")}
-                    {isBacklog && g.release_date ? ` · ${new Date(g.release_date).getUTCFullYear()}` : ""}
-                    {isBacklog ? ` · ${fmtHours(a.hours)}` : ""}
-                    {grp.items.length > 1 ? ` · ${grp.items.length} itens` : ""}
-                  </div>
+              <div key={grp.key} className={`card-tile ${progressClass(a)}`}>
+                <Link href={`/jogos/${g.id}`} title={storeTitle(g)}>
+                  <KeyCard
+                    title={shownTitle(g)}
+                    cover={shownCover(g)}
+                    platform={a.platforms[0]}
+                    dimmed={!isBacklog && !g.backlog}
+                  />
+                  <span className="card-tile-title">{shownTitle(g)}</span>
                 </Link>
+                <span className="card-tile-sub">
+                  {isBacklog && a.abandoned ? "Abandonado · " : isBacklog && a.finished ? "Terminado · " : ""}
+                  {a.platforms.join(", ")}
+                  {isBacklog && g.release_date ? ` · ${new Date(g.release_date).getUTCFullYear()}` : ""}
+                  {isBacklog ? ` · ${fmtHours(a.hours)}` : ""}
+                  {grp.items.length > 1 ? ` · ${grp.items.length} cópias` : ""}
+                </span>
                 {grp.items.length > 1 ? (
-                  <button type="button" className="icon-btn" title="Tirar todos os itens do backlog" onClick={() => removeGroup(grp)}>
+                  <Button variant="ghost" size="sm" icon="x" title="Tirar todas as cópias do backlog" onClick={() => removeGroup(grp)}>
                     Tirar
-                  </button>
+                  </Button>
                 ) : (
                   backlogButton(g)
                 )}
                 {isBacklog && needsLink(g) ? (
-                  <button type="button" className="igdb-warn tile-igdb" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking({ game: g, others: [] })}>
-                    ⚠ IGDB
-                  </button>
+                  <span className="tile-igdb">
+                    <Button variant="warn" size="sm" icon="link" title="Sem ligação com o IGDB: clique para buscar o jogo" onClick={() => setLinking({ game: g, others: [] })}>
+                      IGDB
+                    </Button>
+                  </span>
                 ) : null}
               </div>
             );
           })}
         </div>
       ) : (
-        <table className="table games">
-          <thead>
-            <tr>
-              <th></th>
-              {th("title", "Título")}
-              {th("modality", "Modalidade")}
-              {th("platforms", "Console")}
-              {isBacklog ? th("hours", "Tempo", "num") : null}
-              {isBacklog ? th("release", "Ano", "num") : null}
-              {isBacklog ? <th>IGDB</th> : null}
-              {isBacklog ? (
-                <>
-                  {th("installed", "Instalado")}
-                  {th("finished", "Terminado")}
-                  {th("abandoned", "Abandonado")}
-                </>
-              ) : null}
-              {th("accounts", "Conta")}
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((grp) => {
-              const g = grp.main;
-              const many = grp.items.length > 1;
-              const open = expanded.has(grp.key);
-              const a = summary(grp);
-              // um item só: a linha é o próprio item; vários: resumo do grupo
-              const flag = (field: Flag, label: string, className = "") =>
-                many ? (
-                  <input
-                    type="checkbox"
-                    className={className}
-                    checked={a[field]}
-                    onChange={() => setGroupFlag(grp, field, !a[field])}
-                    aria-label={`${label} (todos os itens)`}
-                    title={`${grp.items.filter((x) => x[field]).length} de ${grp.items.length} itens · clique para marcar/desmarcar todos`}
-                  />
-                ) : (
-                  <input type="checkbox" className={className} checked={g[field]} onChange={() => toggle(g, field)} aria-label={label} />
-                );
-              return (
-                <Fragment key={grp.key}>
-                  <tr className={`${progressClass(a)} ${open ? "group-open" : ""}`}>
-                    <td><Img className="thumb" src={shownCover(g)} /></td>
-                    <td>
-                      <Link href={`/jogos/${g.id}`} title={storeTitle(g)}>
-                        {shownTitle(g)}
-                      </Link>
-                      {many ? (
-                        <div className="small">
-                          <button type="button" className="linklike" onClick={() => toggleExpanded(grp.key)} aria-expanded={open}>
-                            {open ? "▾" : "▸"} {grp.items.length} itens na coleção
-                          </button>
-                          <span className="muted"> · {a.stores.join(", ")}</span>
+        <div className="table-card">
+          <table className="table games">
+            <thead>
+              <tr>
+                {th("title", "Jogo")}
+                {th("modality", "Modalidade")}
+                {th("platforms", "Console")}
+                {isBacklog ? th("hours", "Tempo", "num") : null}
+                {isBacklog ? th("release", "Ano", "num") : null}
+                {isBacklog ? <th>IGDB</th> : null}
+                {isBacklog ? <th>Status</th> : null}
+                {th("accounts", "Conta")}
+                <th>
+                  <span className="ui-sr-only">Ações</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((grp) => {
+                const g = grp.main;
+                const many = grp.items.length > 1;
+                const open = expanded.has(grp.key);
+                const a = summary(grp);
+                const unlinkedRow = isBacklog && needsLink(g);
+                // vários itens: o status vale para todos; a dica conta quantos estão marcados
+                const mixed = many
+                  ? (Object.fromEntries(
+                      (["installed", "finished", "abandoned"] as Flag[]).map((f) => [f, `${grp.items.filter((x) => x[f]).length} de ${grp.items.length} cópias`]),
+                    ) as Record<Flag, string>)
+                  : undefined;
+                return (
+                  <Fragment key={grp.key}>
+                    <tr className={`${progressClass(a)} ${open ? "group-open" : ""}`}>
+                      <td>
+                        <div className="game-cell">
+                          <KeyCard compact title={shownTitle(g)} cover={shownCover(g)} platform={a.platforms[0]} missing={unlinkedRow && !shownCover(g)} />
+                          <div>
+                            <Link className="game-title" href={`/jogos/${g.id}`} title={storeTitle(g)}>
+                              {shownTitle(g)}
+                            </Link>
+                            <div className="game-sub">
+                              {many ? (
+                                <>
+                                  <button type="button" className="group-toggle" onClick={() => toggleExpanded(grp.key)} aria-expanded={open}>
+                                    {grp.items.length} cópias {open ? "▴" : "▾"}
+                                  </button>
+                                  <span>{a.stores.join(", ")}</span>
+                                </>
+                              ) : (
+                                <span>{g.store}</span>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <div className="muted small">{g.store}</div>
-                      )}
-                    </td>
-                    <td>
-                      {a.modalities.map((m) => (
-                        <span key={m} className={`badge m-${slug(m)}`}>
-                          {m}
-                        </span>
-                      ))}
-                    </td>
-                    <td>{platformBadges(a.platforms)}</td>
-                    {isBacklog ? <td className="num">{fmtHours(a.hours)}</td> : null}
-                    {isBacklog ? <td className="num">{g.release_date ? new Date(g.release_date).getUTCFullYear() : "—"}</td> : null}
-                    {isBacklog ? <td>{igdbCell(g, grp.items.slice(1))}</td> : null}
-                    {isBacklog ? (
-                      <>
-                        <td>{flag("installed", "Instalado")}</td>
-                        <td>{flag("finished", "Terminado")}</td>
-                        <td>{flag("abandoned", "Abandonado", "abandon")}</td>
-                      </>
-                    ) : null}
-                    <td>{avatars(a.accounts)}</td>
-                    <td>
-                      {many ? (
-                        <button type="button" className="icon-btn" title="Tirar todos os itens do backlog (continuam na coleção)" onClick={() => removeGroup(grp)}>
-                          Tirar
-                        </button>
-                      ) : (
-                        backlogButton(g)
-                      )}
-                    </td>
-                  </tr>
-                  {many && open
-                    ? grp.items.map((it) => (
-                        <tr key={it.id} className={`group-item ${progressClass(it)}`}>
-                          <td><Img className="thumb" src={it.cover_url} /></td>
-                          <td>
-                            <Link href={`/jogos/${it.id}`}>{it.title}</Link>
-                            <div className="muted small">{it.store}</div>
-                          </td>
-                          <td>
-                            <span className={`badge m-${slug(it.modality)}`}>{it.modality}</span>
-                          </td>
-                          <td>{platformBadges(it.platforms)}</td>
-                          <td className="num">{fmtHours(it.hours_to_beat)}</td>
-                          <td></td>
-                          <td></td>
-                          <td>
-                            <input type="checkbox" checked={it.installed} onChange={() => toggle(it, "installed")} aria-label={`Instalado: ${it.title} (${it.store})`} />
-                          </td>
-                          <td>
-                            <input type="checkbox" checked={it.finished} onChange={() => toggle(it, "finished")} aria-label={`Terminado: ${it.title} (${it.store})`} />
-                          </td>
-                          <td>
-                            <input type="checkbox" className="abandon" checked={it.abandoned} onChange={() => toggle(it, "abandoned")} aria-label={`Abandonado: ${it.title} (${it.store})`} />
-                          </td>
-                          <td>{avatars(it.accounts)}</td>
-                          <td>{backlogButton(it)}</td>
-                        </tr>
-                      ))
-                    : null}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                      </td>
+                      <td>
+                        <div className="badges">
+                          {a.modalities.map((m) => (
+                            <Pill key={m} tone={modalityTone(m)}>
+                              {m}
+                            </Pill>
+                          ))}
+                        </div>
+                      </td>
+                      <td>{platformBadges(a.platforms)}</td>
+                      {isBacklog ? <td className="num">{fmtHours(a.hours)}</td> : null}
+                      {isBacklog ? <td className="num">{g.release_date ? new Date(g.release_date).getUTCFullYear() : "—"}</td> : null}
+                      {isBacklog ? <td>{igdbCell(g, grp.items.slice(1))}</td> : null}
+                      {isBacklog ? (
+                        <td>
+                          {many
+                            ? status(a, (f) => setGroupFlag(grp, f, !a[f]), shownTitle(g), mixed)
+                            : status(g, (f) => toggle(g, f), shownTitle(g))}
+                        </td>
+                      ) : null}
+                      <td>{avatars(a.accounts)}</td>
+                      <td>
+                        <div className="row-actions">
+                          {many ? (
+                            <Button variant="ghost" size="sm" icon="x" title="Tirar todas as cópias do backlog (continuam na coleção)" onClick={() => removeGroup(grp)}>
+                              Tirar
+                            </Button>
+                          ) : (
+                            backlogButton(g)
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {many && open
+                      ? grp.items.map((it) => (
+                          <tr key={it.id} className={`group-item ${progressClass(it)}`}>
+                            <td>
+                              <div className="game-cell">
+                                <KeyCard compact title={it.title} cover={it.cover_url} platform={it.platforms[0]} />
+                                <div>
+                                  <Link className="game-title" href={`/jogos/${it.id}`}>
+                                    {it.title}
+                                  </Link>
+                                  <div className="game-sub">{it.store}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <Pill tone={modalityTone(it.modality)}>{it.modality}</Pill>
+                            </td>
+                            <td>{platformBadges(it.platforms)}</td>
+                            <td className="num">{fmtHours(it.hours_to_beat)}</td>
+                            <td></td>
+                            <td></td>
+                            <td>{status(it, (f) => toggle(it, f), `${it.title} (${it.store})`)}</td>
+                            <td>{avatars(it.accounts)}</td>
+                            <td>
+                              <div className="row-actions">{backlogButton(it)}</div>
+                            </td>
+                          </tr>
+                        ))
+                      : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {linking ? <IgdbLinkModal game={linking.game} others={linking.others} onClose={() => setLinking(null)} onLinked={onLinked} /> : null}
     </>
   );
 }
 
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-");
+// Abas de status do backlog e os filtros que cada uma liga
+const STATUS_TABS: { value: string; label: string; set: Partial<Record<"finished" | "abandoned" | "installed" | "igdb", string>> }[] = [
+  { value: "", label: "Todos", set: {} },
+  { value: "fila", label: "Na fila", set: { finished: "false", abandoned: "false" } },
+  { value: "instalados", label: "Instalados", set: { installed: "true", finished: "false", abandoned: "false" } },
+  { value: "terminados", label: "Terminados", set: { finished: "true" } },
+  { value: "abandonados", label: "Abandonados", set: { abandoned: "true" } },
+  { value: "sem-igdb", label: "Sem IGDB", set: { igdb: "false" } },
+];
+
+const modalityTone = (m: string) => (m === "Licença" ? "ok" : m === "Demo" ? "neutral" : m === "Free to play" ? "warn" : "info");
 
 type Group = { key: string; main: Game; items: Game[] };
 

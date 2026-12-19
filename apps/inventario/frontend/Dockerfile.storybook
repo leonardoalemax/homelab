@@ -1,0 +1,12 @@
+# Storybook dos componentes de ui/ como site estático (nginx).
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+ENV STORYBOOK_DISABLE_TELEMETRY=1 NEXT_TELEMETRY_DISABLED=1
+RUN npm run build-storybook
+
+FROM nginx:alpine
+COPY --from=build /app/storybook-static /usr/share/nginx/html
+EXPOSE 80

@@ -6,6 +6,7 @@ import { api, remove, save, type Resource } from "@/lib/api";
 import { emptyRecord, FIELDS, LABELS, type Field } from "@/lib/fields";
 import { useMeta } from "@/lib/hooks";
 import { gamesListPath, listHref } from "@/lib/listQuery";
+import { Button, KeyCard } from "@/ui";
 import { Img } from "./Img";
 
 type Rec = Record<string, unknown>;
@@ -58,7 +59,16 @@ export function EntityForm({ resource, id, defaults }: { resource: Resource; id:
   return (
     <form className="form" onSubmit={onSubmit}>
       <div className="form-head">
-        <Img className="form-image" src={image} />
+        {resource === "games" ? (
+          <KeyCard
+            title={String(rec.igdb_name ?? rec.title ?? "")}
+            cover={(rec.igdb_cover_url ?? rec.cover_url) as string | null}
+            platform={(rec.platforms as string[] | undefined)?.[0]}
+            compact
+          />
+        ) : image ? (
+          <Img className="form-image" src={image} />
+        ) : null}
         <h1>{isNew ? labels.novo : String(rec.title ?? rec.name ?? rec.service ?? "")}</h1>
       </div>
 
@@ -71,16 +81,16 @@ export function EntityForm({ resource, id, defaults }: { resource: Resource; id:
       {error ? <p className="error">{error}</p> : null}
 
       <div className="form-actions">
-        <button type="submit" className="btn primary" disabled={saving}>
+        <Button type="submit" variant="primary" icon="check" disabled={saving}>
           {saving ? "Salvando…" : "Salvar"}
-        </button>
-        <button type="button" className="btn" onClick={() => router.push(listHref(listPath))}>
+        </Button>
+        <Button variant="ghost" onClick={() => router.push(listHref(listPath))}>
           Cancelar
-        </button>
+        </Button>
         {!isNew ? (
-          <button type="button" className="btn danger" onClick={onDelete}>
+          <Button variant="danger" className="push" onClick={onDelete}>
             Excluir
-          </button>
+          </Button>
         ) : null}
       </div>
     </form>

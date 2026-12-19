@@ -39,3 +39,13 @@ services:
         depends_on:
             - inventario-api
         restart: unless-stopped
+
+    # Storybook dos componentes visuais do front (site estático, sem dados)
+    inventario-storybook:
+        build:
+            context: ../../apps/inventario/frontend
+            dockerfile: Dockerfile.storybook
+        container_name: ${PREFIX}-inventario-storybook
+        ports:
+            - 6006:80
+        restart: unless-stopped

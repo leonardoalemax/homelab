@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Resource } from "@/lib/api";
 import { LABELS } from "@/lib/fields";
 import { useFetch } from "@/lib/hooks";
+import { ButtonLink, PageHeader } from "@/ui";
 import { Img } from "./Img";
 
 export type Column<T> = {
@@ -26,13 +27,16 @@ export function EntityTable<T extends { id: number }>({
 
   return (
     <>
-      <div className="page-head">
-        <h1>{labels.many}</h1>
-        <Link className="btn primary" href={`${labels.path}/novo`}>
-          + {labels.novo}
-        </Link>
-      </div>
+      <PageHeader
+        title={labels.many}
+        actions={
+          <ButtonLink variant="primary" icon="plus" href={`${labels.path}/novo`}>
+            {labels.novo}
+          </ButtonLink>
+        }
+      />
       {error ? <p className="error">{error}</p> : null}
+      <div className="table-card">
       <table className="table">
         <thead>
           <tr>
@@ -50,13 +54,14 @@ export function EntityTable<T extends { id: number }>({
               {image ? <td><Img className="thumb" src={image(row)} /></td> : null}
               {columns.map((c, i) => (
                 <td key={c.label} className={c.className}>
-                  {i === 0 ? <Link href={`${labels.path}/${row.id}`}>{c.render(row)}</Link> : c.render(row)}
+                  {i === 0 ? <Link className="row-title" href={`${labels.path}/${row.id}`}>{c.render(row)}</Link> : c.render(row)}
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

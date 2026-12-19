@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, fmtHours, type Game } from "@/lib/api";
+import { Button, KeyCard, Modal, Pill, SearchField } from "@/ui";
 
 type Result = {
   id: number;
@@ -44,7 +45,6 @@ export function IgdbLinkModal({
   const [offline, setOffline] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
 
   async function search(text = q) {
     if (!text.trim()) return;
@@ -77,105 +77,106 @@ export function IgdbLinkModal({
   }
 
   useEffect(() => {
-    dialog.current?.showModal();
     search();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const subtitle = (
+    <>
+      <strong>{game.title}</strong> · {game.platforms.join(", ")}
+      {others.length ? ` (+ ${others.length} ${others.length === 1 ? "cópia" : "cópias"}: ${others.map((o) => o.title).join(", ")})` : null}
+      {game.igdb_id ? (
+        <>
+          {" "}
+          · ligado a{" "}
+          <a href={game.igdb_url ?? undefined} target="_blank" rel="noreferrer">
+            {game.igdb_name ?? `#${game.igdb_id}`}
+          </a>
+        </>
+      ) : (
+        " · sem ligação"
+      )}
+    </>
+  );
+
   return (
-    <dialog ref={dialog} className="modal" onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>
-      <div className="modal-body">
-        <div className="modal-head">
-          <h2>Ligar ao IGDB</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
-            ✕
-          </button>
-        </div>
-        <p className="muted small">
-          <strong>{game.title}</strong> · {game.platforms.join(", ")}
-          {others.length ? ` (+ ${others.length} ${others.length === 1 ? "item" : "itens"} da coleção: ${others.map((o) => o.title).join(", ")})` : null}
-          {game.igdb_id ? (
-            <>
-              {" "}
-              · ligado a{" "}
-              <a href={game.igdb_url ?? undefined} target="_blank" rel="noreferrer">
-                {game.igdb_name ?? `#${game.igdb_id}`}
-              </a>
-            </>
-          ) : (
-            " · sem ligação"
-          )}
-        </p>
-
-        <form
-          className="modal-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            search();
-          }}
-        >
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título ou id do IGDB" autoFocus />
-          <button type="submit" className="btn" disabled={busy === "search"}>
-            {busy === "search" ? "Buscando…" : "Buscar"}
-          </button>
-        </form>
-
-        {error ? <p className="error">{error}</p> : null}
-        {offline ? (
-          <p className="notice small" title={offline}>
-            O IGDB não respondeu: mostrando só os jogos que já estão no cache.
-          </p>
-        ) : null}
-
-        <ul className="igdb-results">
-          {results?.length === 0 ? <li className="muted">Nada encontrado. Tente outro título, ou cole o id do jogo (aparece na página dele no igdb.com).</li> : null}
-          {(results ?? []).map((r) => {
-            const current = r.id === game.igdb_id;
-            return (
-              <li key={r.id} className={current ? "current" : ""}>
-                {r.cover_url ? <img src={r.cover_url} alt="" loading="lazy" /> : <div className="noimg" />}
-                <div className="igdb-info">
-                  <div className="igdb-name">
-                    {r.name}
-                    {r.release_date ? <span className="muted"> ({new Date(r.release_date).toLocaleDateString("pt-BR", { timeZone: "UTC" })})</span> : null}
-                  </div>
-                  <div className="muted small">{r.platforms.join(", ") || "sem plataforma"}</div>
-                  <div className="small">
-                    {r.hours ? (
-                      <>
-                        {fmtHours(r.hours)}
-                        {r.hours_from_parent ? <span className="muted"> (do jogo principal)</span> : null}
-                      </>
-                    ) : (
-                      <span className="muted">sem tempo no IGDB</span>
-                    )}
-                    {r.url ? (
-                      <>
-                        {" · "}
-                        <a href={r.url} target="_blank" rel="noreferrer">
-                          ver no IGDB
-                        </a>
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-                <button type="button" className={`btn ${current ? "" : "primary"}`} disabled={current || busy != null} onClick={() => link(r.id)}>
-                  {current ? "Ligado" : busy === String(r.id) ? "Ligando…" : "Escolher"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="modal-foot">
+    <Modal
+      title="Ligar ao IGDB"
+      subtitle={subtitle}
+      onClose={onClose}
+      width={680}
+      footer={
+        <>
           <span className="muted small">Ao escolher, o tempo pra terminar passa a ser o do IGDB (quando ele tiver).</span>
           {game.igdb_id ? (
-            <button type="button" className="btn danger" disabled={busy != null} onClick={() => link(null)}>
+            <Button variant="danger" disabled={busy != null} onClick={() => link(null)}>
               {busy === "unlink" ? "Desligando…" : "Desligar"}
-            </button>
+            </Button>
           ) : null}
-        </div>
-      </div>
-    </dialog>
+        </>
+      }
+    >
+      <form
+        className="modal-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+      >
+        <SearchField label="Título ou id do IGDB" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título ou id do IGDB" autoFocus />
+        <Button type="submit" variant="secondary" disabled={busy === "search"}>
+          {busy === "search" ? "Buscando…" : "Buscar"}
+        </Button>
+      </form>
+
+      {error ? <p className="error">{error}</p> : null}
+      {offline ? (
+        <p className="notice small" title={offline}>
+          O IGDB não respondeu: mostrando só os jogos que já estão no cache.
+        </p>
+      ) : null}
+
+      <ul className="igdb-results">
+        {results?.length === 0 ? <li className="empty">Nada encontrado. Tente outro título, ou cole o id do jogo (aparece na página dele no igdb.com).</li> : null}
+        {(results ?? []).map((r, i) => {
+          const current = r.id === game.igdb_id;
+          return (
+            <li key={r.id} className={current ? "current" : ""}>
+              <KeyCard compact title={r.name} cover={r.cover_url} platform={r.platforms[0] ?? game.platforms[0]} />
+              <div className="igdb-info">
+                <div className="igdb-name">
+                  {r.name}
+                  {r.release_date ? <span className="muted">({new Date(r.release_date).getUTCFullYear()})</span> : null}
+                  {i === 0 && !current ? <Pill tone="ok">melhor resultado</Pill> : null}
+                  {current ? <Pill tone="ok">ligado agora</Pill> : null}
+                </div>
+                <div className="muted small">{r.platforms.join(", ") || "sem plataforma"}</div>
+                <div className="small">
+                  {r.hours ? (
+                    <>
+                      {fmtHours(r.hours)}
+                      {r.hours_from_parent ? <span className="muted"> (do jogo principal)</span> : null}
+                    </>
+                  ) : (
+                    <span className="muted">sem tempo no IGDB</span>
+                  )}
+                  {r.url ? (
+                    <>
+                      {" · "}
+                      <a href={r.url} target="_blank" rel="noreferrer">
+                        ver no IGDB
+                      </a>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+              <Button variant={current ? "secondary" : "primary"} size="sm" disabled={current || busy != null} onClick={() => link(r.id)}>
+                {current ? "Ligado" : busy === String(r.id) ? "Ligando…" : "Escolher"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
   );
 }

@@ -6,7 +6,9 @@
     "dev": "next dev -p 3080",
     "build": "next build",
     "start": "next start -p 3080",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build-storybook": "storybook build -o storybook-static"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -14,9 +16,13 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/nextjs-vite": "^11.0.7",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "typescript": "^5.9"
+    "storybook": "^11.0.7",
+    "typescript": "^5.9",
+    "vite": "^7.3.8"
   }
 }
