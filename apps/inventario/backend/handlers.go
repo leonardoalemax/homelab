@@ -44,6 +44,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sync/trophies", s.trophySyncStatus)
 	mux.HandleFunc("POST /api/sync/trophies", s.syncTrophies)
 	mux.HandleFunc("GET /api/achievements", s.achievements)
+	mux.HandleFunc("GET /api/xbox-achievements", s.xboxAchievements)
+	mux.HandleFunc("POST /api/import/xbox-achievements", s.importXboxAchievements)
 	mux.HandleFunc("GET /api/sync/achievements", s.achievementSyncStatus)
 	mux.HandleFunc("POST /api/sync/achievements", s.syncAchievements)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)

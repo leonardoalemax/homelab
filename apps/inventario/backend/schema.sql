@@ -181,3 +181,31 @@ CREATE TABLE IF NOT EXISTS steam_achievement_titles (
 -- que não vieram (jogo escondido, sem mais conquistas…)
 ALTER TABLE psn_trophy_titles ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ NOT NULL DEFAULT now();
 ALTER TABLE steam_achievement_titles ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- Conquistas do Xbox: a extensão do Chrome lê de xbox.com (com a sessão do
+-- navegador) e manda em lotes para POST /api/import/xbox-achievements.
+CREATE TABLE IF NOT EXISTS xbox_achievement_accounts (
+    account        TEXT PRIMARY KEY,        -- = accounts.name (gamertag)
+    xuid           TEXT NOT NULL DEFAULT '',
+    avatar_url     TEXT,
+    gamerscore     INT NOT NULL DEFAULT 0,
+    achievements   INT NOT NULL DEFAULT 0,  -- desbloqueadas, somando todos os jogos
+    perfect_games  INT NOT NULL DEFAULT 0,
+    synced_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS xbox_achievement_titles (
+    account           TEXT NOT NULL,
+    title_id          TEXT NOT NULL,
+    name              TEXT NOT NULL,
+    icon_url          TEXT,
+    platforms         TEXT[] NOT NULL DEFAULT '{}',
+    achieved          INT NOT NULL DEFAULT 0,
+    total             INT NOT NULL DEFAULT 0,
+    gamerscore        INT NOT NULL DEFAULT 0,
+    gamerscore_total  INT NOT NULL DEFAULT 0,
+    progress          INT NOT NULL DEFAULT 0,
+    last_played       TIMESTAMPTZ,
+    synced_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account, title_id)
+);

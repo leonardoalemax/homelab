@@ -18,7 +18,7 @@ export function AccountAvatar({ name, account, href }: { name: string; account?:
       <span>{initials(name)}</span>
     );
 
-  const cls = `avatar ${platform.includes("psn") ? "psn" : platform.includes("nintendo") ? "nintendo" : platform.includes("steam") ? "steam" : ""}`;
+  const cls = `avatar ${platform.includes("psn") ? "psn" : platform.includes("nintendo") ? "nintendo" : platform.includes("steam") ? "steam" : platform.includes("xbox") ? "xbox" : ""}`;
   return href ? (
     <Link href={href} className={cls} title={title} onClick={(e) => e.stopPropagation()}>
       {body}

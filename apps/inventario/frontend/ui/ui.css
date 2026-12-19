@@ -45,6 +45,7 @@
 .ui-plat--ps5 { background: var(--plat-ps5); }
 .ui-plat--sw1 { background: var(--plat-sw1); }
 .ui-plat--sw2 { background: var(--plat-sw2); }
+.ui-plat--xbox { background: var(--plat-xbox); }
 .ui-plat--pc { background: var(--plat-pc); }
 
 /* cartões */
@@ -226,3 +227,4 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-btn, .ui-toggle { transition: none; }
 }
+.ui-gs { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--plat-xbox); color: #fff; font-size: 9px; font-weight: 900; line-height: 1; }

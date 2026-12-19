@@ -46,12 +46,13 @@ export const SemIGDB: Story = { args: { missing: true, title: "PES 2021 LITE", p
 /** Uma cor por plataforma: PS4 e PS5 em azuis diferentes, Switch e Switch 2 em vermelhos diferentes. */
 export const Plataformas: Story = {
   render: () => (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 150px)", gap: 20 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 150px)", gap: 20 }}>
       <KeyCard title="Metroid Dread" platform="Switch" />
       <KeyCard title="Bloodborne" platform="PS4" />
       <KeyCard title="Elden Ring" platform="PS5" />
       <KeyCard title="Balatro" platform="PC" />
       <KeyCard title="Zelda: Tears of the Kingdom" platform="Switch 2" />
+      <KeyCard title="Halo Infinite" platform="Xbox Series X|S" />
     </div>
   ),
 };

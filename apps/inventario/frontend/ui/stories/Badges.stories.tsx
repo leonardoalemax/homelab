@@ -29,7 +29,7 @@ export const Tons: Story = {
 export const Plataformas: Story = {
   render: () => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {["PS4", "PS5", "Switch", "Switch 2", "PC"].map((p) => (
+      {["PS4", "PS5", "Switch", "Switch 2", "Xbox Series X|S", "PC"].map((p) => (
         <PlatformBadge key={p} platform={p} />
       ))}
     </div>

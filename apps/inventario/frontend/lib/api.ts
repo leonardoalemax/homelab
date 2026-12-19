@@ -143,6 +143,34 @@ export type AchievementTitle = {
 
 export type Achievements = { accounts: AchievementAccount[]; titles: AchievementTitle[] };
 
+/** Conquistas do Xbox (GET /api/xbox-achievements), mandadas pela extensão do Chrome. */
+export type XboxAccount = {
+  account: string;
+  xuid: string;
+  avatar_url: string | null;
+  gamerscore: number;
+  achievements: number;
+  perfect_games: number;
+  games: number;
+  synced_at: string;
+};
+
+export type XboxTitle = {
+  account: string;
+  title_id: string;
+  name: string;
+  icon_url: string | null;
+  platforms: string[];
+  achieved: number;
+  total: number;
+  gamerscore: number;
+  gamerscore_total: number;
+  progress: number;
+  last_played: string | null;
+};
+
+export type XboxAchievements = { accounts: XboxAccount[]; titles: XboxTitle[] };
+
 export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {

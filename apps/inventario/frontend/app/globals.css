@@ -102,6 +102,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .avatar.psn { border-color: var(--ps); }
 .avatar.nintendo { border-color: var(--nin); }
 .avatar.steam { border-color: var(--pc); }
+.avatar.xbox { border-color: var(--plat-xbox); }
 
 /* seleção múltipla */
 .multi { position: relative; }
@@ -191,6 +192,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .plat-dot.ps5 { background: var(--plat-ps5); }
 .plat-dot.sw1 { background: var(--plat-sw1); }
 .plat-dot.sw2 { background: var(--plat-sw2); }
+.plat-dot.xbox { background: var(--plat-xbox); }
 .plat-dot.pc { background: var(--plat-pc); }
 .sub-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .sub-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
