@@ -125,6 +125,7 @@ type achievementTitle struct {
 	Total           int        `json:"total" db:"total"`
 	PlaytimeMinutes int        `json:"playtime_minutes" db:"playtime_minutes"`
 	LastUnlocked    *time.Time `json:"last_unlocked" db:"last_unlocked"`
+	SyncedAt        time.Time  `json:"-" db:"synced_at"`
 }
 
 type achievementAccount struct {
@@ -138,185 +139,241 @@ type achievementAccount struct {
 	SyncedAt     time.Time `json:"synced_at" db:"synced_at"`
 }
 
-type steamAchFetched struct {
-	player  steamPlayer
-	level   int
-	titles  []achievementTitle
-	skipped []steamGame // falharam mesmo depois das novas tentativas
+// jogos gravados por lote
+const steamBatchSize = 25
+
+// steamOutcome: o resultado de um jogo, como sai dos workers.
+type steamOutcome struct {
+	game    steamGame
+	title   *achievementTitle // nil: jogo sem conquistas, pulado ou erro
+	skipped bool              // a Steam não respondeu este jogo (fica o dado anterior)
+	err     error             // erro que para a conta (chave, perfil privado…)
 }
 
-func (c *steamClient) fetchAchievements(ctx context.Context, id string) (steamAchFetched, error) {
-	f := steamAchFetched{}
-	var err error
-	if f.player, err = c.player(ctx, id); err != nil {
-		return f, err
-	}
-	if f.level, err = c.level(ctx, id); err != nil {
-		return f, err
-	}
-	games, err := c.ownedGames(ctx, id)
-	if err != nil {
-		return f, err
-	}
-	played := games[:0:0]
+func playedGames(games []steamGame) []steamGame {
+	out := games[:0:0]
 	for _, g := range games {
 		if g.PlaytimeMinutes > 0 {
-			played = append(played, g)
+			out = append(out, g)
 		}
 	}
+	return out
+}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	var (
-		mu       sync.Mutex
-		wg       sync.WaitGroup
-		firstErr error
-		jobs     = make(chan steamGame)
-	)
+// achievements consulta as conquistas de cada jogo com steamAchievementWorkers
+// em paralelo e entrega um resultado por jogo no canal (fechado no fim).
+func (c *steamClient) achievements(ctx context.Context, steamID, account string, games []steamGame) <-chan steamOutcome {
+	out := make(chan steamOutcome)
+	jobs := make(chan steamGame)
+	var wg sync.WaitGroup
 	for range steamAchievementWorkers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for g := range jobs {
-				got, total, last, err := c.playerAchievements(ctx, id, g.AppID)
-				mu.Lock()
+				o := steamOutcome{game: g}
+				got, total, last, err := c.playerAchievements(ctx, steamID, g.AppID)
 				switch {
 				case errors.Is(err, errSteamNoStats) || (err == nil && total == 0):
 				case errors.As(err, new(steamGameError)):
-					f.skipped = append(f.skipped, g)
+					o.skipped = true
 				case err != nil:
-					if firstErr == nil {
-						firstErr = err
-						cancel()
-					}
+					o.err = err
 				default:
-					icon := g.library().CoverURL
-					f.titles = append(f.titles, achievementTitle{Account: f.player.Name, AppID: g.AppID, Name: g.library().Title, IconURL: &icon,
-						Achieved: got, Total: total, PlaytimeMinutes: g.PlaytimeMinutes, LastUnlocked: last})
+					lib := g.library()
+					o.title = &achievementTitle{Account: account, AppID: g.AppID, Name: lib.Title, IconURL: &lib.CoverURL,
+						Achieved: got, Total: total, PlaytimeMinutes: g.PlaytimeMinutes, LastUnlocked: last}
 				}
-				mu.Unlock()
+				out <- o
 			}
 		}()
 	}
-	for _, g := range played {
-		if ctx.Err() != nil {
-			break
+	go func() {
+		for _, g := range games {
+			if ctx.Err() != nil {
+				break
+			}
+			jobs <- g
 		}
-		jobs <- g
-	}
-	close(jobs)
-	wg.Wait()
-	return f, firstErr
+		close(jobs)
+		wg.Wait()
+		close(out)
+	}()
+	return out
 }
 
-var steamAchSyncMu sync.Mutex
+// GET /api/sync/achievements: progresso/resultado do último sync.
+func (s *server) achievementSyncStatus(w http.ResponseWriter, r *http.Request) {
+	reply(w, s.steamSync.snapshot(), nil)
+}
 
-// syncAchievements: POST /api/sync/achievements. Uma conta com erro não impede as outras.
+// POST /api/sync/achievements: dispara o sync de todas as contas de STEAM_IDS
+// em segundo plano. Uma conta com erro não impede as outras.
 func (s *server) syncAchievements(w http.ResponseWriter, r *http.Request) {
-	c := newSteamClient()
-	ids := steamIDs()
-	if c.key == "" || len(ids) == 0 {
+	if newSteamClient().key == "" || len(steamIDs()) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Steam não configurada (INVENTARIO_STEAM_API_KEY e INVENTARIO_STEAM_IDS no .env do homelab)"})
 		return
 	}
-	if !steamAchSyncMu.TryLock() {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "já tem um sync de conquistas rodando"})
-		return
-	}
-	defer steamAchSyncMu.Unlock()
+	serveStart(w, &s.steamSync, s.runSteamSync)
+}
 
-	type result struct {
-		Account      string `json:"account"`
-		Games        int    `json:"games"`
-		Achievements int    `json:"achievements"`
-	}
-	results := []result{}
-	errs := []string{}
+func (s *server) runSteamSync(ctx context.Context) error {
+	ids := steamIDs()
+	s.steamSync.update(func(st *syncProgress) { st.AccountsTotal = len(ids) })
 	for _, id := range ids {
-		f, err := c.fetchAchievements(r.Context(), id)
-		if err == nil {
-			err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error { return saveAchievements(r.Context(), tx, id, f) })
+		res, skipped, err := s.syncSteamAccount(ctx, id)
+		who := res.Account
+		if who == "" {
+			who = id
 		}
-		if err != nil {
-			who := f.player.Name
-			if who == "" {
-				who = id
-			}
-			errs = append(errs, fmt.Sprintf("%s: %v", who, err))
-			continue
-		}
-		if len(f.skipped) > 0 {
-			names := make([]string, 0, 5)
-			for i, g := range f.skipped {
+		s.steamSync.accountDone(&res, err, who)
+		if err == nil && len(skipped) > 0 {
+			names := make([]string, 0, 6)
+			for i, g := range skipped {
 				if i == 5 {
 					names = append(names, "…")
 					break
 				}
 				names = append(names, g.library().Title)
 			}
-			errs = append(errs, fmt.Sprintf("%s: a Steam não respondeu as conquistas de %d jogo(s), que ficaram com os dados do sync anterior: %s",
-				f.player.Name, len(f.skipped), strings.Join(names, ", ")))
+			msg := fmt.Sprintf("%s: a Steam não respondeu as conquistas de %d jogo(s), que ficaram com os dados do sync anterior: %s",
+				who, len(skipped), strings.Join(names, ", "))
+			s.steamSync.update(func(st *syncProgress) { st.Errors = append(st.Errors, msg) })
 		}
-		n := 0
-		for _, t := range f.titles {
-			n += t.Achieved
-		}
-		results = append(results, result{Account: f.player.Name, Games: len(f.titles), Achievements: n})
 	}
-	body := map[string]any{"accounts": results, "errors": errs}
-	if len(results) == 0 {
-		body["error"] = strings.Join(errs, " · ")
-		writeJSON(w, http.StatusBadGateway, body)
-		return
-	}
-	writeJSON(w, http.StatusOK, body)
+	return nil
 }
 
-func saveAchievements(ctx context.Context, tx pgx.Tx, steamID string, f steamAchFetched) error {
-	name := f.player.Name
-	acc, _ := json.Marshal(map[string]any{"name": name, "platform": "Steam", "avatar_url": f.player.AvatarFull})
-	if _, _, err := upsert[Account](ctx, tx, acc); err != nil {
-		return fmt.Errorf("conta %s: %w", name, err)
-	}
-	unlocked, perfect := 0, 0
-	rows := make([][]any, 0, len(f.titles))
-	for _, t := range f.titles {
-		unlocked += t.Achieved
-		if t.Achieved == t.Total {
-			perfect++
-		}
-		rows = append(rows, []any{name, t.AppID, t.Name, t.IconURL, t.Achieved, t.Total, t.PlaytimeMinutes, t.LastUnlocked})
-	}
-	_, err := tx.Exec(ctx, `
-		INSERT INTO steam_achievement_accounts (account, steam_id, avatar_url, steam_level, achievements, perfect_games, synced_at)
-		VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, now())
-		ON CONFLICT (account) DO UPDATE SET steam_id = EXCLUDED.steam_id, avatar_url = EXCLUDED.avatar_url,
-			steam_level = EXCLUDED.steam_level, achievements = EXCLUDED.achievements,
-			perfect_games = EXCLUDED.perfect_games, synced_at = now()`,
-		name, steamID, f.player.AvatarFull, f.level, unlocked, perfect)
+// syncSteamAccount grava a conta e depois os jogos em lotes de steamBatchSize,
+// à medida que os workers respondem. Se a conta parar no meio, o que já foi
+// gravado fica; só um sync completo apaga os jogos que não vieram.
+func (s *server) syncSteamAccount(ctx context.Context, id string) (syncAccountResult, []steamGame, error) {
+	res := syncAccountResult{}
+	c := newSteamClient()
+	player, err := c.player(ctx, id)
 	if err != nil {
+		return res, nil, err
+	}
+	res.Account = player.Name
+	level, err := c.level(ctx, id)
+	if err != nil {
+		return res, nil, err
+	}
+	res.Level = level
+	owned, err := c.ownedGames(ctx, id)
+	if err != nil {
+		return res, nil, err
+	}
+	played := playedGames(owned)
+	name := player.Name
+	s.steamSync.update(func(st *syncProgress) { st.Account, st.GamesDone, st.GamesTotal = name, 0, len(played) })
+
+	run := time.Now()
+	if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return saveSteamAccount(ctx, tx, id, player, level) }); err != nil {
+		return res, nil, err
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		batch   []achievementTitle
+		skipped []steamGame
+		fatal   error
+	)
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			if err := upsertSteamTitles(ctx, tx, batch, run); err != nil {
+				return err
+			}
+			return refreshSteamTotals(ctx, tx, name)
+		})
+		if err == nil {
+			n := len(batch)
+			s.steamSync.update(func(st *syncProgress) { st.Saved += n })
+			batch = batch[:0]
+		}
 		return err
 	}
-	// some o que não veio neste sync, exceto os jogos pulados por erro (ficam como estavam)
-	keep := make([]int, 0, len(f.skipped))
-	for _, g := range f.skipped {
+	for o := range c.achievements(ctx, id, name, played) { // lê até o fim, mesmo depois de um erro
+		s.steamSync.update(func(st *syncProgress) { st.GamesDone++ })
+		if fatal != nil {
+			continue
+		}
+		switch {
+		case o.err != nil:
+			fatal = o.err
+		case o.skipped:
+			skipped = append(skipped, o.game)
+		case o.title != nil:
+			res.Games++
+			res.Achievements += o.title.Achieved
+			batch = append(batch, *o.title)
+			if len(batch) >= steamBatchSize {
+				fatal = flush()
+			}
+		}
+		if fatal != nil {
+			cancel()
+		}
+	}
+	if fatal != nil {
+		return res, skipped, fatal
+	}
+	if err := flush(); err != nil {
+		return res, skipped, err
+	}
+	keep := make([]int, 0, len(skipped))
+	for _, g := range skipped {
 		keep = append(keep, g.AppID)
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM steam_achievement_titles WHERE account = $1 AND NOT (app_id = ANY($2))", name, keep); err != nil {
-		return err
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		// some o que não veio neste sync, exceto os jogos pulados por erro (ficam como estavam)
+		if _, err := tx.Exec(ctx, "DELETE FROM steam_achievement_titles WHERE account = $1 AND synced_at < $2 AND NOT (app_id = ANY($3))", name, run, keep); err != nil {
+			return err
+		}
+		return refreshSteamTotals(ctx, tx, name)
+	})
+	return res, skipped, err
+}
+
+func saveSteamAccount(ctx context.Context, tx pgx.Tx, steamID string, p steamPlayer, level int) error {
+	acc, _ := json.Marshal(map[string]any{"name": p.Name, "platform": "Steam", "avatar_url": p.AvatarFull})
+	if _, _, err := upsert[Account](ctx, tx, acc); err != nil {
+		return fmt.Errorf("conta %s: %w", p.Name, err)
 	}
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"steam_achievement_titles"},
-		[]string{"account", "app_id", "name", "icon_url", "achieved", "total", "playtime_minutes", "last_unlocked"},
-		pgx.CopyFromRows(rows))
-	if err != nil {
-		return err
+	_, err := tx.Exec(ctx, `
+		INSERT INTO steam_achievement_accounts (account, steam_id, avatar_url, steam_level, synced_at)
+		VALUES ($1, $2, NULLIF($3, ''), $4, now())
+		ON CONFLICT (account) DO UPDATE SET steam_id = EXCLUDED.steam_id, avatar_url = EXCLUDED.avatar_url,
+			steam_level = EXCLUDED.steam_level, synced_at = now()`,
+		p.Name, steamID, p.AvatarFull, level)
+	return err
+}
+
+func upsertSteamTitles(ctx context.Context, tx pgx.Tx, titles []achievementTitle, run time.Time) error {
+	b := &pgx.Batch{}
+	for _, t := range titles {
+		b.Queue(`
+			INSERT INTO steam_achievement_titles (account, app_id, name, icon_url, achieved, total, playtime_minutes, last_unlocked, synced_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			ON CONFLICT (account, app_id) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url,
+				achieved = EXCLUDED.achieved, total = EXCLUDED.total, playtime_minutes = EXCLUDED.playtime_minutes,
+				last_unlocked = EXCLUDED.last_unlocked, synced_at = EXCLUDED.synced_at`,
+			t.Account, t.AppID, t.Name, t.IconURL, t.Achieved, t.Total, t.PlaytimeMinutes, t.LastUnlocked, run)
 	}
-	// totais pela tabela, contando os jogos pulados que ficaram do sync anterior
-	_, err = tx.Exec(ctx, `
+	return tx.SendBatch(ctx, b).Close()
+}
+
+// refreshSteamTotals recalcula o resumo da conta pela tabela de jogos.
+func refreshSteamTotals(ctx context.Context, tx pgx.Tx, account string) error {
+	_, err := tx.Exec(ctx, `
 		UPDATE steam_achievement_accounts a SET
 			achievements = (SELECT coalesce(sum(achieved), 0) FROM steam_achievement_titles t WHERE t.account = a.account),
 			perfect_games = (SELECT count(*) FROM steam_achievement_titles t WHERE t.account = a.account AND t.total > 0 AND t.achieved = t.total)
-		WHERE a.account = $1`, name)
+		WHERE a.account = $1`, account)
 	return err
 }
 

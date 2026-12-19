@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -228,43 +227,48 @@ type psnTitle struct {
 	LastUpdated     *time.Time   `json:"lastUpdatedDateTime"`
 }
 
-type psnFetched struct {
-	npsso   string
-	summary psnSummary
-	profile psnProfile
-	titles  []psnTitle
+// psnPageSize: jogos por página da PSN; cada página é gravada num lote
+const psnPageSize = 100
+
+// account faz o login e lê o resumo e o perfil da conta.
+func (c *psnClient) account(ctx context.Context, npsso string) (psnSummary, psnProfile, error) {
+	var sum psnSummary
+	var prof psnProfile
+	if err := c.login(ctx, npsso); err != nil {
+		return sum, prof, err
+	}
+	if err := c.get(ctx, "/api/trophy/v1/users/me/trophySummary", &sum); err != nil {
+		return sum, prof, err
+	}
+	if err := c.get(ctx, "/api/userProfile/v1/internal/users/"+url.PathEscape(sum.AccountID)+"/profiles", &prof); err != nil {
+		return sum, prof, err
+	}
+	if prof.OnlineID == "" {
+		return sum, prof, errors.New("psn: perfil sem onlineId")
+	}
+	return sum, prof, nil
 }
 
-func (c *psnClient) fetch(ctx context.Context, npsso string) (psnFetched, error) {
-	f := psnFetched{npsso: npsso}
-	if err := c.login(ctx, npsso); err != nil {
-		return f, err
-	}
-	if err := c.get(ctx, "/api/trophy/v1/users/me/trophySummary", &f.summary); err != nil {
-		return f, err
-	}
-	if err := c.get(ctx, "/api/userProfile/v1/internal/users/"+url.PathEscape(f.summary.AccountID)+"/profiles", &f.profile); err != nil {
-		return f, err
-	}
-	if f.profile.OnlineID == "" {
-		return f, errors.New("psn: perfil sem onlineId")
-	}
-	for offset, guard := 0, 0; guard < 50; guard++ {
+// eachTitlesPage lê a lista de jogos com troféus página por página.
+func (c *psnClient) eachTitlesPage(ctx context.Context, fn func(page []psnTitle, total int) error) error {
+	for offset, guard := 0, 0; guard < 200; guard++ {
 		var page struct {
 			Titles     []psnTitle `json:"trophyTitles"`
 			Total      int        `json:"totalItemCount"`
 			NextOffset *int       `json:"nextOffset"`
 		}
-		if err := c.get(ctx, fmt.Sprintf("/api/trophy/v1/users/me/trophyTitles?limit=800&offset=%d", offset), &page); err != nil {
-			return f, err
+		if err := c.get(ctx, fmt.Sprintf("/api/trophy/v1/users/me/trophyTitles?limit=%d&offset=%d", psnPageSize, offset), &page); err != nil {
+			return err
 		}
-		f.titles = append(f.titles, page.Titles...)
+		if err := fn(page.Titles, page.Total); err != nil {
+			return err
+		}
 		if page.NextOffset == nil || *page.NextOffset <= offset || len(page.Titles) == 0 {
-			break
+			return nil
 		}
 		offset = *page.NextOffset
 	}
-	return f, nil
+	return nil
 }
 
 // trophyAccount: resumo de uma conta, como vai para o front.
@@ -300,60 +304,78 @@ type trophyTitle struct {
 	EarnedSilver    int        `json:"earned_silver" db:"earned_silver"`
 	EarnedBronze    int        `json:"earned_bronze" db:"earned_bronze"`
 	LastUpdated     *time.Time `json:"last_updated" db:"last_updated"`
+	SyncedAt        time.Time  `json:"-" db:"synced_at"`
 }
 
-// um sync por vez (o botão pode ser clicado de novo enquanto o outro roda)
-var psnSyncMu sync.Mutex
-
-type psnSyncResult struct {
-	Account string `json:"account"`
-	Titles  int    `json:"titles"`
-	Level   int    `json:"trophy_level"`
+// GET /api/sync/trophies: progresso/resultado do último sync.
+func (s *server) trophySyncStatus(w http.ResponseWriter, r *http.Request) {
+	reply(w, s.psnSync.snapshot(), nil)
 }
 
-// syncTrophies: POST /api/sync/trophies. Lê todas as contas de PSN_NPSSO e
-// grava o que deu certo; as que falharam vêm em "errors" (as outras não param).
+// POST /api/sync/trophies: dispara o sync de todas as contas de PSN_NPSSO em
+// segundo plano. Uma conta com erro não impede as outras.
 func (s *server) syncTrophies(w http.ResponseWriter, r *http.Request) {
-	tokens := psnTokens()
-	if len(tokens) == 0 {
+	if !psnConfigured() {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "nenhum NPSSO configurado (INVENTARIO_PSN_NPSSO no .env do homelab)"})
 		return
 	}
-	if !psnSyncMu.TryLock() {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "já tem um sync de troféus rodando"})
-		return
-	}
-	defer psnSyncMu.Unlock()
-
-	results := []psnSyncResult{}
-	errs := []string{}
-	for i, npsso := range tokens {
-		f, err := newPSNClient().fetch(r.Context(), npsso)
-		if err == nil {
-			err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error { return saveTrophies(r.Context(), tx, f) })
-		}
-		if err != nil {
-			who := f.profile.OnlineID
-			if who == "" {
-				who = fmt.Sprintf("conta %d (%s)", i+1, psnHint(npsso))
-			}
-			errs = append(errs, fmt.Sprintf("%s: %v", who, err))
-			continue
-		}
-		results = append(results, psnSyncResult{Account: f.profile.OnlineID, Titles: len(f.titles), Level: f.summary.Level})
-	}
-	body := map[string]any{"accounts": results, "errors": errs}
-	if len(results) == 0 {
-		body["error"] = strings.Join(errs, " · ")
-		writeJSON(w, http.StatusBadGateway, body)
-		return
-	}
-	writeJSON(w, http.StatusOK, body)
+	serveStart(w, &s.psnSync, s.runPSNSync)
 }
 
-func saveTrophies(ctx context.Context, tx pgx.Tx, f psnFetched) error {
-	name := f.profile.OnlineID
-	avatar := f.profile.avatar()
+func (s *server) runPSNSync(ctx context.Context) error {
+	tokens := psnTokens()
+	s.psnSync.update(func(st *syncProgress) { st.AccountsTotal = len(tokens) })
+	for i, npsso := range tokens {
+		res, err := s.syncPSNAccount(ctx, npsso)
+		who := res.Account
+		if who == "" {
+			who = fmt.Sprintf("conta %d (%s)", i+1, psnHint(npsso))
+		}
+		s.psnSync.accountDone(&res, err, who)
+	}
+	return nil
+}
+
+// syncPSNAccount grava o resumo da conta e depois cada página de jogos num
+// lote próprio. No fim, apaga os jogos que não vieram (ex.: escondidos no perfil).
+func (s *server) syncPSNAccount(ctx context.Context, npsso string) (syncAccountResult, error) {
+	res := syncAccountResult{}
+	c := newPSNClient()
+	sum, prof, err := c.account(ctx, npsso)
+	if err != nil {
+		return res, err
+	}
+	name := prof.OnlineID
+	res.Account, res.Level = name, sum.Level
+	s.psnSync.update(func(st *syncProgress) { st.Account, st.GamesDone, st.GamesTotal = name, 0, 0 })
+
+	run := time.Now()
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return savePSNAccount(ctx, tx, sum, prof) })
+	if err != nil {
+		return res, err
+	}
+	err = c.eachTitlesPage(ctx, func(page []psnTitle, total int) error {
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return upsertPSNTitles(ctx, tx, name, page, run) }); err != nil {
+			return err
+		}
+		res.Games += len(page)
+		s.psnSync.update(func(st *syncProgress) {
+			st.GamesDone += len(page)
+			st.GamesTotal = max(total, st.GamesDone)
+			st.Saved += len(page)
+		})
+		return nil
+	})
+	if err != nil {
+		return res, err // as páginas já gravadas ficam
+	}
+	_, err = s.db.Exec(ctx, "DELETE FROM psn_trophy_titles WHERE account = $1 AND synced_at < $2", name, run)
+	return res, err
+}
+
+func savePSNAccount(ctx context.Context, tx pgx.Tx, sum psnSummary, prof psnProfile) error {
+	name := prof.OnlineID
+	avatar := prof.avatar()
 	acc := map[string]any{"name": name, "platform": "PSN"}
 	if avatar != "" {
 		acc["avatar_url"] = avatar
@@ -362,7 +384,7 @@ func saveTrophies(ctx context.Context, tx pgx.Tx, f psnFetched) error {
 	if _, _, err := upsert[Account](ctx, tx, raw); err != nil {
 		return fmt.Errorf("conta %s: %w", name, err)
 	}
-	e := f.summary.Earned
+	e := sum.Earned
 	_, err := tx.Exec(ctx, `
 		INSERT INTO psn_trophy_accounts (account, account_id, avatar_url, trophy_level, progress, tier, platinum, gold, silver, bronze, synced_at)
 		VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9, $10, now())
@@ -370,30 +392,35 @@ func saveTrophies(ctx context.Context, tx pgx.Tx, f psnFetched) error {
 			trophy_level = EXCLUDED.trophy_level, progress = EXCLUDED.progress, tier = EXCLUDED.tier,
 			platinum = EXCLUDED.platinum, gold = EXCLUDED.gold, silver = EXCLUDED.silver, bronze = EXCLUDED.bronze,
 			synced_at = now()`,
-		name, f.summary.AccountID, avatar, f.summary.Level, f.summary.Progress, f.summary.Tier, e.Platinum, e.Gold, e.Silver, e.Bronze)
-	if err != nil {
-		return err
-	}
-	// a lista da PSN é a verdade: some o que saiu dela (ex.: jogo escondido no perfil)
-	if _, err := tx.Exec(ctx, "DELETE FROM psn_trophy_titles WHERE account = $1", name); err != nil {
-		return err
-	}
-	rows := make([][]any, 0, len(f.titles))
-	for _, t := range f.titles {
+		name, sum.AccountID, avatar, sum.Level, sum.Progress, sum.Tier, e.Platinum, e.Gold, e.Silver, e.Bronze)
+	return err
+}
+
+func upsertPSNTitles(ctx context.Context, tx pgx.Tx, account string, titles []psnTitle, run time.Time) error {
+	b := &pgx.Batch{}
+	for _, t := range titles {
 		var icon *string
 		if t.IconURL != "" {
 			icon = &t.IconURL
 		}
-		rows = append(rows, []any{name, t.CommunicationID, t.ServiceName, strings.TrimSpace(t.Name), icon, cleanList(strings.Split(t.Platform, ",")), t.Progress,
+		b.Queue(`
+			INSERT INTO psn_trophy_titles (account, np_communication_id, np_service_name, name, icon_url, platforms, progress,
+				defined_platinum, defined_gold, defined_silver, defined_bronze,
+				earned_platinum, earned_gold, earned_silver, earned_bronze, last_updated, synced_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+			ON CONFLICT (account, np_communication_id) DO UPDATE SET
+				np_service_name = EXCLUDED.np_service_name, name = EXCLUDED.name, icon_url = EXCLUDED.icon_url,
+				platforms = EXCLUDED.platforms, progress = EXCLUDED.progress,
+				defined_platinum = EXCLUDED.defined_platinum, defined_gold = EXCLUDED.defined_gold,
+				defined_silver = EXCLUDED.defined_silver, defined_bronze = EXCLUDED.defined_bronze,
+				earned_platinum = EXCLUDED.earned_platinum, earned_gold = EXCLUDED.earned_gold,
+				earned_silver = EXCLUDED.earned_silver, earned_bronze = EXCLUDED.earned_bronze,
+				last_updated = EXCLUDED.last_updated, synced_at = EXCLUDED.synced_at`,
+			account, t.CommunicationID, t.ServiceName, strings.TrimSpace(t.Name), icon, cleanList(strings.Split(t.Platform, ",")), t.Progress,
 			t.Defined.Platinum, t.Defined.Gold, t.Defined.Silver, t.Defined.Bronze,
-			t.Earned.Platinum, t.Earned.Gold, t.Earned.Silver, t.Earned.Bronze, t.LastUpdated})
+			t.Earned.Platinum, t.Earned.Gold, t.Earned.Silver, t.Earned.Bronze, t.LastUpdated, run)
 	}
-	_, err = tx.CopyFrom(ctx, pgx.Identifier{"psn_trophy_titles"}, []string{
-		"account", "np_communication_id", "np_service_name", "name", "icon_url", "platforms", "progress",
-		"defined_platinum", "defined_gold", "defined_silver", "defined_bronze",
-		"earned_platinum", "earned_gold", "earned_silver", "earned_bronze", "last_updated",
-	}, pgx.CopyFromRows(rows))
-	return err
+	return tx.SendBatch(ctx, b).Close()
 }
 
 // trophies: GET /api/trophies[?account=nome]. Resumo de cada conta e os jogos

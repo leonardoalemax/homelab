@@ -55,27 +55,42 @@ func TestSteamAchievements(t *testing.T) {
 	t.Setenv("STEAM_API_BASE", srv.URL)
 	t.Setenv("STEAM_API_KEY", "k")
 
-	f, err := newSteamClient().fetchAchievements(context.Background(), "1")
+	c := newSteamClient()
+	ctx := context.Background()
+	if lvl, err := c.level(ctx, "1"); err != nil || lvl != 42 {
+		t.Errorf("nível = %d, %v", lvl, err)
+	}
+	owned, err := c.ownedGames(ctx, "1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.level != 42 || f.player.Name != "alemax_pc" {
-		t.Errorf("conta = %+v nível %d", f.player, f.level)
+	var titles []achievementTitle
+	var skipped []steamGame
+	for o := range c.achievements(ctx, "1", "alemax_pc", playedGames(owned)) {
+		if o.err != nil {
+			t.Fatal(o.err)
+		}
+		if o.skipped {
+			skipped = append(skipped, o.game)
+		}
+		if o.title != nil {
+			titles = append(titles, *o.title)
+		}
 	}
 	if calls != 2+2+3 {
 		t.Errorf("fez %d chamadas, esperava 7 (só os jogados, com novas tentativas)", calls)
 	}
-	if len(f.skipped) != 1 || f.skipped[0].AppID != 50 {
-		t.Errorf("pulados = %+v", f.skipped)
+	if len(skipped) != 1 || skipped[0].AppID != 50 {
+		t.Errorf("pulados = %+v", skipped)
 	}
-	if len(f.titles) != 2 {
-		t.Fatalf("jogos = %+v", f.titles)
+	if len(titles) != 2 {
+		t.Fatalf("jogos = %+v", titles)
 	}
-	g := f.titles[0]
+	g := titles[0]
 	if g.AppID != 10 {
-		g = f.titles[1]
+		g = titles[1]
 	}
-	if g.Achieved != 2 || g.Total != 3 || g.LastUnlocked == nil || g.LastUnlocked.Unix() != 1710000000 || !strings.Contains(*g.IconURL, "/10/") {
+	if g.Achieved != 2 || g.Total != 3 || g.LastUnlocked == nil || g.LastUnlocked.Unix() != 1710000000 || !strings.Contains(*g.IconURL, "/10/") || g.Account != "alemax_pc" {
 		t.Errorf("Hades = %+v", g)
 	}
 }

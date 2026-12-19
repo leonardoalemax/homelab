@@ -278,3 +278,4 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .plain-list { margin: 0; padding-left: 18px; }
 .trophy-source { margin: -8px 0 20px; }
 .trophy-game__icon--wide { width: 104px; height: 49px; border-radius: 8px; }
+.sync-progress { display: flex; flex-direction: column; gap: 8px; }

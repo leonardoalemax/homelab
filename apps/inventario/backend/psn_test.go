@@ -62,21 +62,33 @@ func TestPSNFetch(t *testing.T) {
 	t.Setenv("PSN_AUTH_BASE", srv.URL)
 	t.Setenv("PSN_API_BASE", srv.URL)
 
-	f, err := newPSNClient().fetch(context.Background(), "good")
+	c := newPSNClient()
+	sum, prof, err := c.account(context.Background(), "good")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.profile.OnlineID != "alemax" || f.profile.avatar() != "https://a/l.png" {
-		t.Errorf("perfil = %+v", f.profile)
+	if prof.OnlineID != "alemax" || prof.avatar() != "https://a/l.png" {
+		t.Errorf("perfil = %+v", prof)
 	}
-	if f.summary.Level != 321 || f.summary.Earned.Platinum != 12 {
-		t.Errorf("resumo = %+v", f.summary)
+	if sum.Level != 321 || sum.Earned.Platinum != 12 {
+		t.Errorf("resumo = %+v", sum)
 	}
-	if len(f.titles) != 2 || f.titles[1].Name != "Bloodborne" || f.titles[1].Platform != "PS4,PSVITA" {
-		t.Errorf("jogos = %+v", f.titles)
+	var pages [][]psnTitle
+	err = c.eachTitlesPage(context.Background(), func(page []psnTitle, total int) error {
+		if total != 2 {
+			t.Errorf("total = %d", total)
+		}
+		pages = append(pages, page)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 2 || pages[1][0].Name != "Bloodborne" || pages[1][0].Platform != "PS4,PSVITA" {
+		t.Errorf("páginas = %+v", pages)
 	}
 
-	if _, err := newPSNClient().fetch(context.Background(), "vencido"); !errors.Is(err, errPSNExpired) {
+	if _, _, err := newPSNClient().account(context.Background(), "vencido"); !errors.Is(err, errPSNExpired) {
 		t.Errorf("NPSSO inválido: err = %v", err)
 	}
 }

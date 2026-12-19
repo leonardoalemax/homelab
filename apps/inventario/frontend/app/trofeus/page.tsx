@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, fmtDate, type Achievements, type Meta, type Trophies } from "@/lib/api";
 import { useFetch } from "@/lib/hooks";
+import { useSyncJob, type SyncJobStatus } from "@/lib/syncJob";
 import {
   Button,
   Card,
@@ -79,8 +80,6 @@ const SORTS: [string, string][] = [
   ["name", "Nome A–Z"],
 ];
 
-type SyncReply = { accounts: Record<string, string | number>[]; errors: string[] };
-
 export default function TrophiesPage() {
   return (
     <Suspense>
@@ -105,26 +104,11 @@ function TrophiesView() {
   const [account, setAccount] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("recent");
-  const [sync, setSync] = useState<{ busy?: boolean; ok?: string; errors?: string[] }>({});
+  const job = useSyncJob(cfg.sync, current.reload, enabled);
 
   function pickSource(s: Source) {
     setAccount("");
-    setSync({});
     router.replace(s === "psn" ? path : `${path}?fonte=${s}`, { scroll: false });
-  }
-
-  async function runSync() {
-    setSync({ busy: true });
-    try {
-      const res = await api<SyncReply>(cfg.sync, { method: "POST" });
-      const ok = res.accounts
-        .map((a) => (source === "psn" ? `${a.account}: nível ${a.trophy_level}, ${a.titles} jogos` : `${a.account}: ${a.achievements} conquistas em ${a.games} jogos`))
-        .join(" · ");
-      setSync({ ok: `Atualizado — ${ok}.`, errors: res.errors });
-      current.reload();
-    } catch (e) {
-      setSync({ errors: [(e as Error).message] });
-    }
   }
 
   const { accounts, titles: allTitles } = useMemo(() => toView(source, psn.data, steam.data), [source, psn.data, steam.data]);
@@ -150,11 +134,11 @@ function TrophiesView() {
           <Button
             variant="primary"
             icon="trophy"
-            onClick={runSync}
-            disabled={sync.busy || !enabled}
+            onClick={job.start}
+            disabled={job.running || !enabled}
             title={enabled ? `Lê as contas ${cfg.label} configuradas` : "Integração não configurada no .env do homelab"}
           >
-            {sync.busy ? "Sincronizando…" : cfg.button}
+            {job.running ? "Sincronizando…" : cfg.button}
           </Button>
         }
       />
@@ -172,12 +156,8 @@ function TrophiesView() {
       </div>
 
       {!enabled && meta ? <p className="notice ttb-msg">{cfg.notConfigured}</p> : null}
-      {sync.ok ? <p className="notice ttb-msg">{sync.ok}</p> : null}
-      {sync.errors?.length ? (
-        <div className="error ttb-msg">
-          {sync.errors.length === 1 ? sync.errors[0] : <ul className="plain-list">{sync.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
-        </div>
-      ) : null}
+      {job.status ? <SyncStatus st={job.status} source={source} /> : null}
+      {job.error ? <p className="error ttb-msg">{job.error}</p> : null}
       {current.error ? <p className="error">{current.error}</p> : null}
 
       {accounts.length ? (
@@ -351,7 +331,7 @@ function TitleRow({ t, wide, perfectLabel, showAccount }: { t: TitleView; wide: 
     <tr>
       <td>
         <div className="trophy-game">
-          {t.icon ? <img className={iconCls} src={t.icon} alt="" loading="lazy" /> : <span className={iconCls} />}
+          {t.icon ? <img className={iconCls} src={t.icon} alt="" loading="lazy" onError={(e) => e.currentTarget.removeAttribute("src")} /> : <span className={iconCls} />}
           <div>
             <div className="trophy-game__name">
               {t.name}
@@ -388,4 +368,39 @@ function Avatar({ src }: { src: string | null }) {
   }, [src]);
   if (!src || broken) return <span className="trophy-account__avatar" />;
   return <img ref={ref} className="trophy-account__avatar" src={src} alt="" onError={() => setBroken(true)} />;
+}
+
+/** Progresso do sync em segundo plano e, no fim, o resultado de cada conta. */
+function SyncStatus({ st, source }: { st: SyncJobStatus; source: Source }) {
+  const errors = st.errors.length ? (
+    <div className="error ttb-msg">
+      {st.errors.length === 1 ? st.errors[0] : <ul className="plain-list">{st.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+    </div>
+  ) : null;
+  if (st.running) {
+    const pct = st.games_total ? Math.round((st.games_done / st.games_total) * 100) : 0;
+    return (
+      <>
+        <div className="notice ttb-msg sync-progress">
+          <div>
+            <strong>Sincronizando{st.account ? ` ${st.account}` : ""}…</strong>{" "}
+            {st.games_total ? `${st.games_done}/${st.games_total} jogos` : "lendo a conta"}
+            {st.accounts_total > 1 ? ` · conta ${Math.min(st.accounts_done + 1, st.accounts_total)} de ${st.accounts_total}` : ""}
+            {st.saved ? ` · ${st.saved} gravados` : ""}
+          </div>
+          <ProgressBar height={6} segments={[{ value: pct, tone: "info", label: "% lido" }, { value: 100 - pct, tone: "rest", label: "% restante" }]} />
+        </div>
+        {errors}
+      </>
+    );
+  }
+  const ok = st.accounts
+    .map((a) => (source === "psn" ? `${a.account}: nível ${a.level}, ${a.games} jogos` : `${a.account}: ${a.achievements ?? 0} conquistas em ${a.games} jogos`))
+    .join(" · ");
+  return (
+    <>
+      {ok ? <p className="notice ttb-msg">Atualizado — {ok}.</p> : null}
+      {errors}
+    </>
+  );
 }

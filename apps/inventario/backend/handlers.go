@@ -22,7 +22,10 @@ type server struct {
 	db     *pgxpool.Pool
 	apiKey string
 	ttb    ttbJob
-	igdb   igdbShared
+	// syncs de troféus (PSN) e conquistas (Steam), em segundo plano
+	psnSync   syncJob
+	steamSync syncJob
+	igdb      igdbShared
 }
 
 func (s *server) routes() http.Handler {
@@ -38,8 +41,10 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sync/ttb", s.ttbStart)
 	mux.HandleFunc("GET /api/igdb/search", s.igdbSearch)
 	mux.HandleFunc("GET /api/trophies", s.trophies)
+	mux.HandleFunc("GET /api/sync/trophies", s.trophySyncStatus)
 	mux.HandleFunc("POST /api/sync/trophies", s.syncTrophies)
 	mux.HandleFunc("GET /api/achievements", s.achievements)
+	mux.HandleFunc("GET /api/sync/achievements", s.achievementSyncStatus)
 	mux.HandleFunc("POST /api/sync/achievements", s.syncAchievements)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)
 	resource[Game](mux, s, "games")

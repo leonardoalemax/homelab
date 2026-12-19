@@ -176,3 +176,8 @@ CREATE TABLE IF NOT EXISTS steam_achievement_titles (
     last_unlocked     TIMESTAMPTZ,
     PRIMARY KEY (account, app_id)
 );
+
+-- sync em lotes: cada jogo marca quando foi lido; no fim do sync somem os
+-- que não vieram (jogo escondido, sem mais conquistas…)
+ALTER TABLE psn_trophy_titles ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE steam_achievement_titles ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ NOT NULL DEFAULT now();

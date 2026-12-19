@@ -115,20 +115,26 @@ Filtro: `account`.
                        Roda em segundo plano (202); nunca sobrescreve horas existentes.
                        retry=true reconsulta os que o IGDB não tinha
     GET  /api/sync/ttb progresso/resultado do último sync: running, done/total, updated, linked, cached, matched, not_found
-    POST /api/sync/trophies   lê os troféus da PSN de cada conta em PSN_NPSSO (um NPSSO por conta): nível,
-                       contagem por tipo e a lista de jogos com troféus. Cria/atualiza a conta (onlineId,
-                       plataforma "PSN", avatar). Responde {accounts: [{account, titles, trophy_level}],
-                       errors: ["conta: motivo"]}; uma conta com erro (ex.: NPSSO vencido) não impede as
-                       outras. 409 se já houver um sync rodando; 502 se nenhuma conta deu certo
+    POST /api/sync/trophies   dispara em segundo plano (202) o sync dos troféus da PSN de cada conta em
+                       PSN_NPSSO (um NPSSO por conta): nível, contagem por tipo e os jogos com troféus,
+                       gravados em lotes de 100 (uma página da PSN por vez). Cria/atualiza a conta (onlineId,
+                       plataforma "PSN", avatar). 409 se já houver um rodando
+    GET  /api/sync/trophies   progresso/resultado do último sync: running, account (a atual), accounts_done/
+                       accounts_total, games_done/games_total (da conta atual), saved (jogos gravados),
+                       accounts: [{account, games, level}], errors: ["conta: motivo"], error (nenhuma deu certo).
+                       Uma conta com erro (ex.: NPSSO vencido) não impede as outras; o que já foi gravado fica
     GET  /api/trophies[?account=nome]   {accounts: [{account, trophy_level, progress, tier, platinum, gold,
                        silver, bronze, games, synced_at, avatar_url}], titles: [{account, name, icon_url,
                        platforms, progress, defined_*/earned_* (platinum, gold, silver, bronze),
                        last_updated, np_communication_id}]}, jogos mais recentes primeiro
-    POST /api/sync/achievements   conquistas da Steam de cada conta em STEAM_IDS (mesma STEAM_API_KEY da
-                       importação): nível Steam e, por jogo já jogado que tem conquistas, desbloqueadas/total
-                       e a data da última. Uma chamada à Steam por jogo (8 em paralelo). Responde
-                       {accounts: [{account, games, achievements}], errors: [...]}; 409 se já houver um sync
-                       rodando; 502 se nenhuma conta deu certo. O perfil precisa de "Detalhes de jogos" públicos
+    POST /api/sync/achievements   dispara em segundo plano (202) o sync das conquistas da Steam de cada conta
+                       em STEAM_IDS (mesma STEAM_API_KEY da importação): nível Steam e, por jogo já jogado que
+                       tem conquistas, desbloqueadas/total e a data da última. Uma chamada à Steam por jogo
+                       (8 em paralelo), gravadas em lotes de 25. Jogo em que a Steam falha (5xx/429) é tentado
+                       de novo e, se continuar, fica com o dado anterior (aparece em errors). 409 se já roda.
+                       O perfil precisa de "Detalhes de jogos" públicos
+    GET  /api/sync/achievements   progresso/resultado, no mesmo formato de GET /api/sync/trophies
+                       (accounts traz também achievements)
     GET  /api/achievements[?account=nome]   {accounts: [{account, steam_id, avatar_url, steam_level,
                        achievements, perfect_games, games, synced_at}], titles: [{account, app_id, name,
                        icon_url, achieved, total, playtime_minutes, last_unlocked}]}, mais recentes primeiro
