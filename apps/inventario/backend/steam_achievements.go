@@ -126,6 +126,10 @@ type achievementTitle struct {
 	PlaytimeMinutes int        `json:"playtime_minutes" db:"playtime_minutes"`
 	LastUnlocked    *time.Time `json:"last_unlocked" db:"last_unlocked"`
 	SyncedAt        time.Time  `json:"-" db:"synced_at"`
+	// title_ref: jogo único (titles) ligado; ver titles.go
+	TitleRef       *int64     `json:"title_ref" db:"title_ref"`
+	TitleCheckedAt *time.Time `json:"-" db:"title_checked_at"`
+	TitleManual    bool       `json:"title_manual" db:"title_manual"`
 }
 
 type achievementAccount struct {
@@ -241,6 +245,7 @@ func (s *server) runSteamSync(ctx context.Context) error {
 			s.steamSync.update(func(st *syncProgress) { st.Errors = append(st.Errors, msg) })
 		}
 	}
+	s.linkTrophiesAsync()
 	return nil
 }
 

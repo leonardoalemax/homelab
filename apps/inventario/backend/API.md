@@ -54,10 +54,14 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `igdb_url`      | string     | só leitura: página do jogo ligado no IGDB |
 | `igdb_cover_url`| string     | só leitura: capa do jogo ligado no IGDB |
 | `release_date`  | data       | só leitura: primeiro lançamento segundo o IGDB |
+| `title_id`      | number     | só leitura: o jogo único (`titles`) do `igdb_id`; o banco mantém sozinho. Página do front: `/jogo/{title_id}` |
 
-Os campos `igdb_*` e `release_date` vêm do cache `igdb_games`: cada jogo do IGDB é
-baixado uma vez só (pelo sync, pela busca ou pela ligação) e servido de lá, então
-continuam aparecendo se o IGDB cair.
+Os campos `igdb_*` e `release_date` vêm da tabela `titles` (um jogo único por id do
+IGDB, com os dados de lá em cache): cada jogo do IGDB é baixado uma vez só (pelo sync,
+pela busca ou pela ligação) e servido de lá, então continuam aparecendo se o IGDB cair.
+As cópias (`games`) apontam para o título por `title_id`, e os troféus/conquistas de
+PSN, Steam e Xbox por `title_ref`. Jogo sem IGDB não tem título: aparece com os dados
+da loja (coleção) ou do troféu (página de troféus).
 | `accounts`      | string[]   | nomes de `accounts` que têm a licença |
 | `notes`         | string     | |
 
@@ -100,6 +104,19 @@ Filtro: `account`.
     GET  /api/igdb/search?q=título   candidatos no IGDB (q só com dígitos busca pelo id):
                        {"results": [{id, name, url, cover_url, platforms, release_date, hours, hours_from_parent}],
                         "offline": false}. Com o IGDB fora do ar, procura no cache e responde "offline": true
+    POST /api/games/bulk   {"ids": [1, 2], "action": "delete" | "backlog" | "unbacklog"} — ação em lote
+                       (numa transação): apaga os jogos, põe ou tira do backlog. Responde {action, affected}
+    GET  /api/titles/{id}   jogo único: {title: {id, igdb_id, name, url, cover_url, release_date, platforms,
+                       hours, ...}, copies: [games], psn: [troféus], steam: [conquistas], xbox: [conquistas]}
+    GET  /api/trophy-links?q=nome[&platform=psn|steam|xbox][&unlinked=true]   jogos de troféus/conquistas
+                       de todas as contas, para ligar à mão: [{platform, account, key, name, icon_url,
+                       title_ref, title_manual}] (key = np_communication_id, app_id ou title_id do Xbox)
+    PUT  /api/trophy-links   {"platform", "account", "key", "title_id": 12 | null} liga/desliga à mão
+                       (fica marcado como manual: a ligação automática não mexe mais)
+    POST /api/sync/title-links   liga em segundo plano os troféus/conquistas sem título: pelo nome
+                       (títulos, cópias, troféus já ligados), Steam pelo app id nos ids externos do IGDB,
+                       senão busca no IGDB (uma vez por jogo). Roda sozinho no fim dos syncs de PSN,
+                       Steam e do último lote do Xbox. GET no mesmo caminho: {running, checked, linked, error}
     PUT  /api/games/{id}/igdb   {"igdb_id": 1234} liga o jogo (troca as horas pelas do IGDB, se ele tiver;
                        usa o cache e só consulta o IGDB se o jogo não estiver lá); {"igdb_id": null} desliga
     POST /api/import/library   importa uma biblioteca já lida de uma loja (usado pela extensão do Chrome):

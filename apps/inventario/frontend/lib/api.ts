@@ -12,6 +12,8 @@ export type Game = {
   abandoned: boolean;
   backlog: boolean;
   igdb_id: number | null;
+  /** jogo único (titles) desta cópia: página /jogo/{title_id} */
+  title_id: number | null;
   igdb_name: string | null;
   igdb_url: string | null;
   igdb_cover_url: string | null;
@@ -113,7 +115,9 @@ export type TrophyTitle = {
   earned_gold: number;
   earned_silver: number;
   earned_bronze: number;
-  last_updated: string | null;
+  last_updated: string | null;  /** jogo único (titles) ligado; null = sem ligação */
+  title_ref: number | null;
+  title_manual: boolean;
 };
 
 export type Trophies = { accounts: TrophyAccount[]; titles: TrophyTitle[] };
@@ -138,7 +142,9 @@ export type AchievementTitle = {
   achieved: number;
   total: number;
   playtime_minutes: number;
-  last_unlocked: string | null;
+  last_unlocked: string | null;  /** jogo único (titles) ligado; null = sem ligação */
+  title_ref: number | null;
+  title_manual: boolean;
 };
 
 export type Achievements = { accounts: AchievementAccount[]; titles: AchievementTitle[] };
@@ -167,10 +173,47 @@ export type XboxTitle = {
   gamerscore_total: number;
   progress: number;
   last_played: string | null;
-  recent_rank: number | null;
+  recent_rank: number | null;  /** jogo único (titles) ligado; null = sem ligação */
+  title_ref: number | null;
+  title_manual: boolean;
 };
 
 export type XboxAchievements = { accounts: XboxAccount[]; titles: XboxTitle[] };
+
+/** Jogo único (tabela titles): dados do IGDB em cache. */
+export type Title = {
+  id: number;
+  igdb_id: number;
+  name: string;
+  url: string | null;
+  cover_url: string | null;
+  release_date: string | null;
+  platforms: string[];
+  parent_id: number | null;
+  hours: number | null;
+  hours_from_parent: boolean;
+  fetched_at: string | null;
+};
+
+/** GET /api/titles/{id}: o título, as cópias da coleção e os troféus ligados. */
+export type TitleDetail = {
+  title: Title;
+  copies: Game[];
+  psn: TrophyTitle[];
+  steam: AchievementTitle[];
+  xbox: XboxTitle[];
+};
+
+/** Jogo de troféus/conquistas de uma conta (GET /api/trophy-links), para ligar à mão. */
+export type TrophyLink = {
+  platform: "psn" | "steam" | "xbox";
+  account: string;
+  key: string;
+  name: string;
+  icon_url: string | null;
+  title_ref: number | null;
+  title_manual: boolean;
+};
 
 export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
 

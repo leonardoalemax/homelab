@@ -78,21 +78,59 @@ ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog   BOOLEAN NOT NULL DEFAULT FA
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
--- Cache dos jogos do IGDB: cada id é buscado no IGDB uma vez só e servido
--- daqui (o backlog continua mostrando título, capa e ano se o IGDB cair).
-CREATE TABLE IF NOT EXISTS igdb_games (
-    id                BIGINT PRIMARY KEY,
-    name              TEXT NOT NULL,
+-- titles: um jogo só por id do IGDB, com os dados de lá em cache na própria
+-- linha (cada id é buscado no IGDB uma vez só e servido daqui; o backlog
+-- continua mostrando título, capa e ano se o IGDB cair). As cópias das
+-- bibliotecas (games) e os troféus/conquistas de cada plataforma apontam para
+-- ele por title_id. Linha com fetched_at nulo ainda não foi buscada no IGDB.
+CREATE TABLE IF NOT EXISTS titles (
+    id                BIGSERIAL PRIMARY KEY,
+    igdb_id           BIGINT NOT NULL UNIQUE,
+    name              TEXT NOT NULL DEFAULT '',
     url               TEXT,
     cover_url         TEXT,
     release_date      DATE,
     platforms         TEXT[] NOT NULL DEFAULT '{}',
-    parent_id         BIGINT,               -- jogo principal de edições/versões
+    parent_id         BIGINT,               -- id no IGDB do jogo principal de edições/versões
     hours             NUMERIC(7,1),         -- tempo "normal" (ou do jogo principal)
     hours_from_parent BOOLEAN NOT NULL DEFAULT FALSE,
-    fetched_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+    fetched_at        TIMESTAMPTZ
 );
-CREATE INDEX IF NOT EXISTS igdb_games_name_idx ON igdb_games (lower(name));
+CREATE INDEX IF NOT EXISTS titles_name_idx ON titles (lower(name));
+
+-- versão anterior: cache separado em igdb_games (id = id do IGDB)
+DO $$
+BEGIN
+    IF to_regclass('igdb_games') IS NOT NULL THEN
+        INSERT INTO titles (igdb_id, name, url, cover_url, release_date, platforms, parent_id, hours, hours_from_parent, fetched_at)
+        SELECT id, name, url, cover_url, release_date, platforms, parent_id, hours, hours_from_parent, fetched_at FROM igdb_games
+        ON CONFLICT (igdb_id) DO NOTHING;
+        DROP TABLE igdb_games;
+    END IF;
+END $$;
+
+-- games.igdb_id continua sendo o jeito de ligar uma cópia (formulário, sync
+-- de tempos, modal do IGDB); o gatilho mantém title_id apontando pro título
+-- desse id, criando a linha do título se ainda não existir.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS title_id BIGINT REFERENCES titles(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS games_title_idx ON games (title_id);
+CREATE OR REPLACE FUNCTION games_title_sync() RETURNS trigger AS $$
+BEGIN
+    IF NEW.igdb_id IS NULL THEN
+        NEW.title_id := NULL;
+    ELSE
+        INSERT INTO titles (igdb_id) VALUES (NEW.igdb_id) ON CONFLICT (igdb_id) DO NOTHING;
+        SELECT id INTO NEW.title_id FROM titles WHERE igdb_id = NEW.igdb_id;
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS games_title_sync ON games;
+CREATE TRIGGER games_title_sync BEFORE INSERT OR UPDATE OF igdb_id, title_id ON games
+    FOR EACH ROW EXECUTE FUNCTION games_title_sync();
+-- cópias ligadas antes do gatilho existir
+INSERT INTO titles (igdb_id) SELECT DISTINCT igdb_id FROM games WHERE igdb_id IS NOT NULL ON CONFLICT (igdb_id) DO NOTHING;
+UPDATE games g SET title_id = t.id FROM titles t
+WHERE t.igdb_id = g.igdb_id AND g.title_id IS DISTINCT FROM t.id;
 
 -- versão anterior guardava esses dados direto em games
 DROP TRIGGER IF EXISTS games_igdb_changed ON games;
@@ -109,12 +147,12 @@ CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);
 -- games ganha ou perde colunas.
 CREATE VIEW games_view AS
 SELECT g.*,
-       i.name         AS igdb_name,
-       i.url          AS igdb_url,
-       i.cover_url    AS igdb_cover_url,
-       i.release_date AS release_date
+       nullif(t.name, '') AS igdb_name,
+       t.url              AS igdb_url,
+       t.cover_url        AS igdb_cover_url,
+       t.release_date     AS release_date
 FROM games g
-LEFT JOIN igdb_games i ON i.id = g.igdb_id;
+LEFT JOIN titles t ON t.id = g.title_id;
 
 -- Troféus da PSN (sync em POST /api/sync/trophies). Uma linha por conta com
 -- o resumo (nível e contagem) e uma por jogo com troféus da conta.
@@ -212,3 +250,22 @@ CREATE TABLE IF NOT EXISTS xbox_achievement_titles (
 -- Xbox: o perfil não traz a data em que cada jogo foi jogado, só a ordem (mais
 -- recente primeiro); recent_rank guarda essa posição
 ALTER TABLE xbox_achievement_titles ADD COLUMN IF NOT EXISTS recent_rank INT;
+
+-- Troféus e conquistas ligados ao título (jogo do IGDB) por title_ref (no Xbox
+-- title_id já é o id do jogo lá): o sync liga sozinho
+-- (Steam pelo app id, PSN/Xbox pelo nome, senão busca no IGDB) e a página do
+-- jogo permite ligar à mão. title_checked_at: já tentou ligar sozinho; não
+-- tenta de novo (só à mão). title_manual: ligação feita à mão, o automático
+-- não mexe.
+ALTER TABLE psn_trophy_titles        ADD COLUMN IF NOT EXISTS title_ref BIGINT REFERENCES titles(id) ON DELETE SET NULL;
+ALTER TABLE steam_achievement_titles ADD COLUMN IF NOT EXISTS title_ref BIGINT REFERENCES titles(id) ON DELETE SET NULL;
+ALTER TABLE xbox_achievement_titles  ADD COLUMN IF NOT EXISTS title_ref BIGINT REFERENCES titles(id) ON DELETE SET NULL;
+ALTER TABLE psn_trophy_titles        ADD COLUMN IF NOT EXISTS title_checked_at TIMESTAMPTZ;
+ALTER TABLE steam_achievement_titles ADD COLUMN IF NOT EXISTS title_checked_at TIMESTAMPTZ;
+ALTER TABLE xbox_achievement_titles  ADD COLUMN IF NOT EXISTS title_checked_at TIMESTAMPTZ;
+ALTER TABLE psn_trophy_titles        ADD COLUMN IF NOT EXISTS title_manual BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE steam_achievement_titles ADD COLUMN IF NOT EXISTS title_manual BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE xbox_achievement_titles  ADD COLUMN IF NOT EXISTS title_manual BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS psn_trophy_titles_title_ref_idx ON psn_trophy_titles (title_ref);
+CREATE INDEX IF NOT EXISTS steam_achievement_titles_title_ref_idx ON steam_achievement_titles (title_ref);
+CREATE INDEX IF NOT EXISTS xbox_achievement_titles_title_ref_idx ON xbox_achievement_titles (title_ref);

@@ -271,6 +271,54 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
     for (const g of grp.items) await setBacklog(g, false);
   }
 
+  // Seleção em lote (só na coleção): ids marcados entre os jogos da lista atual.
+  // Trocar filtro ou busca limpa a seleção, para nada fora da tela ficar marcado.
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  useEffect(() => setSelected(new Set()), [query]);
+  const visibleIds = useMemo(() => (games ?? []).map((g) => g.id), [games]);
+  const picked = visibleIds.filter((id) => selected.has(id));
+  const allPicked = visibleIds.length > 0 && picked.length === visibleIds.length;
+  const togglePick = (id: number) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pickAll = () => setSelected(allPicked ? new Set() : new Set(visibleIds));
+
+  async function bulk(action: "delete" | "backlog" | "unbacklog") {
+    const ids = picked;
+    if (!ids.length) return;
+    if (action === "delete" && !confirm(`Apagar ${ids.length} ${ids.length === 1 ? "jogo" : "jogos"} da coleção? Não dá pra desfazer.`)) return;
+    setBulkBusy(true);
+    setBulkMsg(null);
+    try {
+      const res = await api<{ affected: number }>("games/bulk", { method: "POST", body: JSON.stringify({ ids, action }) });
+      const n = res.affected;
+      const set = new Set(ids);
+      if (action === "delete") {
+        setData((list) => list?.filter((g) => !set.has(g.id)) ?? null);
+        setBulkMsg({ text: `${n} ${n === 1 ? "jogo apagado" : "jogos apagados"} da coleção.` });
+        metaFetch.reload();
+      } else {
+        const on = action === "backlog";
+        // com o filtro "no backlog?" ligado, quem mudou sai da lista
+        const leaves = params.get("backlog") != null && params.get("backlog") !== String(on);
+        setData((list) => (leaves ? list?.filter((g) => !set.has(g.id)) : list?.map((g) => (set.has(g.id) ? { ...g, backlog: on } : g))) ?? null);
+        setBulkMsg({ text: on ? `${n} ${n === 1 ? "jogo entrou" : "jogos entraram"} no backlog.` : `${n} ${n === 1 ? "jogo saiu" : "jogos saíram"} do backlog.` });
+      }
+      setSelected(new Set());
+    } catch (e) {
+      setBulkMsg({ text: (e as Error).message, error: true });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+  const selectable = !isBacklog;
+
   const totalHours = groups
     .map(summary)
     .filter((a) => !a.finished && !a.abandoned)
@@ -429,6 +477,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
             {unlinked} sem ligação com o IGDB
           </button>
         ) : null}
+        {selectable && view === "grid" && visibleIds.length ? (
+          <button type="button" className="linklike" onClick={pickAll}>
+            {allPicked ? "desmarcar todos" : "selecionar todos"}
+          </button>
+        ) : null}
         {hasFilters ? (
           <button type="button" className="linklike" onClick={clearFilters}>
             limpar filtros
@@ -436,14 +489,38 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
         ) : null}
       </p>
 
+      {selectable && picked.length ? (
+        <div className="bulk-bar" role="region" aria-label="Ações em lote">
+          <strong>
+            {picked.length} {picked.length === 1 ? "selecionado" : "selecionados"}
+          </strong>
+          <Button size="sm" icon="plus" disabled={bulkBusy} onClick={() => bulk("backlog")}>
+            Adicionar ao backlog
+          </Button>
+          <Button size="sm" icon="x" disabled={bulkBusy} onClick={() => bulk("unbacklog")}>
+            Tirar do backlog
+          </Button>
+          <Button size="sm" variant="danger" icon="trash" disabled={bulkBusy} onClick={() => bulk("delete")}>
+            Apagar da coleção
+          </Button>
+          <button type="button" className="linklike" onClick={() => setSelected(new Set())}>
+            limpar seleção
+          </button>
+        </div>
+      ) : null}
+      {bulkMsg ? <p className={`ttb-msg ${bulkMsg.error ? "error" : "notice"}`}>{bulkMsg.text}</p> : null}
+
       {view === "grid" ? (
         <div className="card-grid">
           {groups.map((grp) => {
             const g = grp.main;
             const a = summary(grp);
             return (
-              <div key={grp.key} className={`card-tile ${progressClass(a)}`}>
-                <Link href={`/jogos/${g.id}`} title={storeTitle(g)}>
+              <div key={grp.key} className={`card-tile ${progressClass(a)} ${selectable && selected.has(g.id) ? "picked" : ""}`}>
+                {selectable ? (
+                  <input type="checkbox" className="tile-pick" checked={selected.has(g.id)} onChange={() => togglePick(g.id)} aria-label={`Selecionar ${g.title}`} />
+                ) : null}
+                <Link href={gameHref(g)} title={storeTitle(g)}>
                   {grp.items.length > 1 ? (
                     <KeyCardStack cards={stackCards(grp)} />
                   ) : (
@@ -481,6 +558,21 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
           <table className="table games">
             <thead>
               <tr>
+                {selectable ? (
+                  <th className="pick">
+                    <input
+                      type="checkbox"
+                      checked={allPicked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = picked.length > 0 && !allPicked;
+                      }}
+                      onChange={pickAll}
+                      disabled={!visibleIds.length}
+                      aria-label={allPicked ? "Desmarcar todos" : `Selecionar todos (${visibleIds.length})`}
+                      title={allPicked ? "Desmarcar todos" : "Selecionar todos da lista"}
+                    />
+                  </th>
+                ) : null}
                 {th("title", "Jogo")}
                 {th("modality", "Modalidade")}
                 {th("platforms", "Console")}
@@ -509,7 +601,12 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                   : undefined;
                 return (
                   <Fragment key={grp.key}>
-                    <tr className={`${progressClass(a)} ${open ? "group-open" : ""}`}>
+                    <tr className={`${progressClass(a)} ${open ? "group-open" : ""} ${selectable && selected.has(g.id) ? "picked" : ""}`}>
+                      {selectable ? (
+                        <td className="pick">
+                          <input type="checkbox" checked={selected.has(g.id)} onChange={() => togglePick(g.id)} aria-label={`Selecionar ${g.title}`} />
+                        </td>
+                      ) : null}
                       <td>
                         <div className="game-cell">
                           {many ? (
@@ -518,7 +615,7 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                             <KeyCard compact title={shownTitle(g)} cover={shownCover(g)} platform={a.platforms[0]} missing={unlinkedRow && !shownCover(g)} />
                           )}
                           <div>
-                            <Link className="game-title" href={`/jogos/${g.id}`} title={storeTitle(g)}>
+                            <Link className="game-title" href={gameHref(g)} title={storeTitle(g)}>
                               {shownTitle(g)}
                             </Link>
                             <div className="game-sub">
@@ -619,6 +716,9 @@ const STATUS_TABS: { value: string; label: string; set: Partial<Record<"finished
   { value: "abandonados", label: "Abandonados", set: { abandoned: "true" } },
   { value: "sem-igdb", label: "Sem IGDB", set: { igdb: "false" } },
 ];
+
+// ligado ao IGDB: página do jogo (todas as cópias e troféus); sem IGDB: formulário da cópia
+const gameHref = (g: Game) => (g.title_id != null ? `/jogo/${g.title_id}` : `/jogos/${g.id}`);
 
 const modalityTone = (m: string) => (m === "Licença" ? "ok" : m === "Demo" ? "neutral" : m === "Free to play" ? "warn" : "info");
 

@@ -26,6 +26,7 @@ type server struct {
 	psnSync   syncJob
 	steamSync syncJob
 	igdb      igdbShared
+	linker    trophyLinker // ligação de troféus/conquistas aos títulos
 }
 
 func (s *server) routes() http.Handler {
@@ -49,6 +50,12 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/import/xbox-achievements", s.importXboxAchievements)
 	mux.HandleFunc("GET /api/sync/achievements", s.achievementSyncStatus)
 	mux.HandleFunc("POST /api/sync/achievements", s.syncAchievements)
+	mux.HandleFunc("POST /api/games/bulk", s.bulkGames)
+	mux.HandleFunc("GET /api/titles/{id}", s.titleDetail)
+	mux.HandleFunc("GET /api/trophy-links", s.trophyLinks)
+	mux.HandleFunc("PUT /api/trophy-links", s.setTrophyLink)
+	mux.HandleFunc("GET /api/sync/title-links", s.titleLinkStatus)
+	mux.HandleFunc("POST /api/sync/title-links", s.startTitleLinks)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")

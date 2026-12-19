@@ -143,10 +143,13 @@ type Game struct {
 	// IgdbID é o jogo do IGDB usado no sync de tempo pra terminar. Preencher à
 	// mão corrige um casamento errado pelo título.
 	IgdbID *int64 `json:"igdb_id" db:"igdb_id"`
+	// TitleID é o jogo único (tabela titles) desta cópia, só leitura: um
+	// gatilho no banco mantém igual ao título do igdb_id. Página: /jogo/{title_id}.
+	TitleID *int64 `json:"title_id" db:"title_id"`
 	// TTBCheckedAt é escrito só pelo sync (fora de cols), para não repetir a
 	// busca de jogos que o IGDB não tem.
 	TTBCheckedAt *time.Time `json:"ttb_checked_at" db:"ttb_checked_at"`
-	// Dados do jogo ligado no IGDB, só leitura: vêm do cache igdb_games pela
+	// Dados do jogo ligado no IGDB, só leitura: vêm da tabela titles pela
 	// view games_view (o backlog mostra estes no lugar do título e da capa da loja).
 	IgdbName     *string    `json:"igdb_name" db:"igdb_name"`
 	IgdbURL      *string    `json:"igdb_url" db:"igdb_url"`

@@ -281,3 +281,26 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .trophy-source { margin: -8px 0 20px; }
 .trophy-game__icon--wide { width: 104px; height: 49px; border-radius: 8px; }
 .sync-progress { display: flex; flex-direction: column; gap: 8px; }
+
+/* seleção em lote da coleção */
+.table th.pick, .table td.pick { width: 1%; padding-right: 0; }
+.table tbody tr.picked > td { background: var(--raised); }
+.bulk-bar {
+  position: sticky; top: 12px; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 0 0 12px; padding: 10px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+.bulk-bar strong { margin-right: 6px; }
+.bulk-bar .linklike { margin-left: auto; }
+.card-tile .tile-pick { position: absolute; top: 8px; left: 8px; z-index: 2; width: 20px; height: 20px; }
+.card-tile.picked .ui-keycard { outline: 3px solid var(--ok); outline-offset: 2px; }
+
+/* página do jogo (/jogo/{id}) */
+.title-hero { display: flex; gap: 28px; align-items: flex-start; margin: 4px 0 28px; }
+.title-hero > .ui-keycard { width: 180px; flex: none; }
+.title-facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 8px 0 0; align-content: start; }
+.title-facts dt { font-size: 11.5px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: 3px; }
+.title-facts dd { margin: 0; }
+.section-title { font-size: 17px; margin: 28px 0 12px; }
+@media (max-width: 640px) { .title-hero { flex-direction: column; } }

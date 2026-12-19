@@ -305,6 +305,10 @@ type trophyTitle struct {
 	EarnedBronze    int        `json:"earned_bronze" db:"earned_bronze"`
 	LastUpdated     *time.Time `json:"last_updated" db:"last_updated"`
 	SyncedAt        time.Time  `json:"-" db:"synced_at"`
+	// title_ref: jogo único (titles) ligado; ver titles.go
+	TitleRef       *int64     `json:"title_ref" db:"title_ref"`
+	TitleCheckedAt *time.Time `json:"-" db:"title_checked_at"`
+	TitleManual    bool       `json:"title_manual" db:"title_manual"`
 }
 
 // GET /api/sync/trophies: progresso/resultado do último sync.
@@ -333,6 +337,7 @@ func (s *server) runPSNSync(ctx context.Context) error {
 		}
 		s.psnSync.accountDone(&res, err, who)
 	}
+	s.linkTrophiesAsync()
 	return nil
 }
 

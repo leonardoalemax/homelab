@@ -21,6 +21,7 @@ const PATHS = {
   installed: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   check: <path d="M5 12l5 5L20 7" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />,
   plus: <path d="M12 5v14M5 12h14" />,
   link: (
     <>

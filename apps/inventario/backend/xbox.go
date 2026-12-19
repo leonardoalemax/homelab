@@ -63,6 +63,10 @@ type xboxTitle struct {
 	LastPlayed      *time.Time `json:"last_played" db:"last_played"`
 	RecentRank      *int       `json:"recent_rank" db:"recent_rank"`
 	SyncedAt        time.Time  `json:"-" db:"synced_at"`
+	// title_ref: jogo único (titles) ligado; ver titles.go
+	TitleRef       *int64     `json:"title_ref" db:"title_ref"`
+	TitleCheckedAt *time.Time `json:"-" db:"title_checked_at"`
+	TitleManual    bool       `json:"title_manual" db:"title_manual"`
 }
 
 type xboxAccount struct {
@@ -93,6 +97,9 @@ func (s *server) importXboxAchievements(w http.ResponseWriter, r *http.Request) 
 		removed, err = saveXboxBatch(r.Context(), tx, in)
 		return err
 	})
+	if err == nil && in.Final {
+		s.linkTrophiesAsync()
+	}
 	reply(w, map[string]any{"account": in.Account, "saved": len(in.Titles), "final": in.Final, "removed": removed}, err)
 }
 

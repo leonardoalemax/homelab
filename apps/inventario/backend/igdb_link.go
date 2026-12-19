@@ -18,7 +18,7 @@ import (
 // (GET /api/igdb/search) e grava a escolha (PUT /api/games/{id}/igdb).
 //
 // Tudo o que vem do IGDB sobre um jogo (nome, página, capa, data, plataformas,
-// tempo) vai para o cache igdb_games na primeira vez e é servido de lá depois;
+// tempo) vai para a tabela titles (o cache) na primeira vez e é servido de lá depois;
 // se o IGDB cair, a busca procura no cache e o backlog não muda nada.
 
 // igdbShared guarda um cliente autenticado entre requisições; o mutex também
@@ -81,7 +81,8 @@ type igdbResult struct {
 	ReleaseDate     *time.Time `json:"release_date" db:"release_date"`
 }
 
-const igdbCols = "id, name, url, cover_url, platforms, parent_id, hours, hours_from_parent, release_date"
+// colunas de titles lidas como igdbResult (id = id do IGDB)
+const igdbCols = "igdb_id AS id, name, url, cover_url, platforms, parent_id, hours, hours_from_parent, release_date"
 
 func (d igdbDetail) result() igdbResult {
 	r := igdbResult{ID: d.ID, Name: d.Name, Platforms: []string{}}
@@ -134,7 +135,7 @@ func (s *server) cachedIGDB(ctx context.Context, ids []int64) (map[int64]igdbRes
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.db.Query(ctx, "SELECT "+igdbCols+" FROM igdb_games WHERE id = ANY($1)", ids)
+	rows, err := s.db.Query(ctx, "SELECT "+igdbCols+" FROM titles WHERE igdb_id = ANY($1) AND fetched_at IS NOT NULL", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -145,12 +146,17 @@ func (s *server) cachedIGDB(ctx context.Context, ids []int64) (map[int64]igdbRes
 	return out, err
 }
 
-// saveIGDB grava no cache; quem já está lá não muda (o IGDB é consultado uma vez por jogo).
+// saveIGDB grava no cache; quem já foi buscado não muda (o IGDB é consultado
+// uma vez por jogo). Título criado só com o id (ligação antes do cache) é preenchido.
 func (s *server) saveIGDB(ctx context.Context, results []igdbResult) error {
 	for _, r := range results {
 		_, err := s.db.Exec(ctx, `
-			INSERT INTO igdb_games (`+igdbCols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			ON CONFLICT (id) DO NOTHING`,
+			INSERT INTO titles (igdb_id, name, url, cover_url, platforms, parent_id, hours, hours_from_parent, release_date, fetched_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+			ON CONFLICT (igdb_id) DO UPDATE SET name = EXCLUDED.name, url = EXCLUDED.url, cover_url = EXCLUDED.cover_url,
+				platforms = EXCLUDED.platforms, parent_id = EXCLUDED.parent_id, hours = EXCLUDED.hours,
+				hours_from_parent = EXCLUDED.hours_from_parent, release_date = EXCLUDED.release_date, fetched_at = now()
+			WHERE titles.fetched_at IS NULL`,
 			r.ID, r.Name, r.URL, r.CoverURL, r.Platforms, r.ParentID, r.Hours, r.HoursFromParent, r.ReleaseDate)
 		if err != nil {
 			return err
@@ -237,11 +243,10 @@ func (s *server) fetchIGDB(ctx context.Context, c *igdbClient, ids []int64, deta
 	return out, nil
 }
 
-// ensureIGDBCache baixa para o cache os jogos ligados que ainda não estão lá.
+// ensureIGDBCache busca no IGDB os títulos que só têm o id (ligados antes do cache).
 func (s *server) ensureIGDBCache(ctx context.Context, client func() (*igdbClient, error)) (int, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT DISTINCT igdb_id FROM games
-		WHERE igdb_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM igdb_games i WHERE i.id = igdb_id)`)
+		SELECT igdb_id FROM titles WHERE fetched_at IS NULL`)
 	if err != nil {
 		return 0, err
 	}
@@ -300,8 +305,8 @@ func (s *server) igdbSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// IGDB fora (ou sem credenciais): procura no cache
-	rows, qerr := s.db.Query(ctx, "SELECT "+igdbCols+` FROM igdb_games
-		WHERE id::text = $1 OR lower(name) LIKE '%' || lower($1) || '%'
+	rows, qerr := s.db.Query(ctx, "SELECT "+igdbCols+` FROM titles
+		WHERE fetched_at IS NOT NULL AND (igdb_id::text = $1 OR lower(name) LIKE '%' || lower($1) || '%')
 		ORDER BY lower(name) = lower($1) DESC, lower(name) LIMIT 20`, q)
 	if qerr != nil {
 		reply(w, nil, qerr)
