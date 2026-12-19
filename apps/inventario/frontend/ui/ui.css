@@ -196,6 +196,22 @@
 .ui-keycard--missing .ui-keycard__label::after { display: none; }
 .ui-keycard__missing { color: var(--warn); font-family: var(--font-display); font-weight: 900; font-size: 30cqw; }
 
+/* cópias do mesmo jogo empilhadas: a frente embaixo à esquerda, as de trás
+ * deslocadas para cima e para a direita (--ks-off por cartão) */
+.ui-keystack {
+  --ks-off: 9%;
+  container-type: inline-size; width: 100%; box-sizing: border-box;
+  padding: calc(var(--ks-off) * var(--ks-n)) calc(var(--ks-off) * var(--ks-n)) 0 0;
+}
+.ui-keystack__front { position: relative; }
+.ui-keystack__card--back {
+  position: absolute; inset: 0 auto auto 0; width: 100%;
+  transform: translate(calc(9cqw * var(--ks-i)), calc(-9cqw * var(--ks-i)));
+  filter: brightness(0.9) saturate(0.9);
+}
+.ui-keystack__card--back .ui-keycard { filter: drop-shadow(0 1px 3px rgb(15 20 30 / 0.18)); }
+.ui-keystack--dim { opacity: 0.5; }
+
 @media (prefers-reduced-motion: reduce) {
   .ui-btn, .ui-toggle { transition: none; }
 }

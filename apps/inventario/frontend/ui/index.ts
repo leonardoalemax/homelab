@@ -6,6 +6,7 @@ export { Card, StatCard } from "./Card";
 export { FilterTabs, type FilterTab } from "./FilterTabs";
 export { Icon, type IconName } from "./Icon";
 export { KeyCard, artFor, type KeyCardProps } from "./KeyCard";
+export { KeyCardStack } from "./KeyCardStack";
 export { Logo, LogoMark } from "./Logo";
 export { Modal } from "./Modal";
 export { PageHeader } from "./PageHeader";

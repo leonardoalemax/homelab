@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { KeyCard } from "../KeyCard";
+import { KeyCardStack } from "../KeyCardStack";
 
 const meta = {
   title: "Jogos/KeyCard",
@@ -51,6 +52,40 @@ export const Plataformas: Story = {
       <KeyCard title="Elden Ring" platform="PS5" />
       <KeyCard title="Balatro" platform="PC" />
       <KeyCard title="Zelda: Tears of the Kingdom" platform="Switch 2" />
+    </div>
+  ),
+};
+
+/** Cópias do mesmo jogo no backlog (ex.: a de PS4 e a de Switch): cartões empilhados, a primeira na frente. */
+export const Copias: Story = {
+  render: () => (
+    <div style={{ display: "flex", gap: 32, alignItems: "flex-end" }}>
+      <div style={{ width: 160 }}>
+        <KeyCardStack
+          cards={[
+            { title: "Hollow Knight", platform: "Switch" },
+            { title: "Hollow Knight", platform: "PS4" },
+          ]}
+        />
+      </div>
+      <div style={{ width: 160 }}>
+        <KeyCardStack
+          cards={[
+            { title: "Celeste", platform: "Switch 2" },
+            { title: "Celeste", platform: "PS5" },
+            { title: "Celeste", platform: "PC" },
+          ]}
+        />
+      </div>
+      <div style={{ width: 48 }}>
+        <KeyCardStack
+          compact
+          cards={[
+            { title: "Hollow Knight", platform: "Switch" },
+            { title: "Hollow Knight", platform: "PS4" },
+          ]}
+        />
+      </div>
     </div>
   ),
 };

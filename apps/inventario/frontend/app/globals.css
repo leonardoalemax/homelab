@@ -131,7 +131,8 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 /* lista de jogos */
 .list-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; color: var(--text-2); }
 .games .game-cell { display: flex; align-items: center; gap: 12px; min-width: 240px; }
-.games .game-cell .ui-keycard { width: 42px; flex: none; }
+.games .game-cell > .ui-keycard, .games .game-cell > .ui-keystack { width: 42px; flex: none; }
+.games .game-cell > .ui-keystack { width: 48px; }
 .games .game-title { font-weight: 700; font-size: 15px; color: var(--text); }
 .games .game-title:hover { color: var(--link); text-decoration: none; }
 .games .game-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; color: var(--text-3); margin-top: 2px; }
@@ -139,7 +140,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .games tr.group-open > td { background: var(--raised); border-bottom-color: transparent; }
 .games tr.group-item > td { background: var(--raised); font-size: 13px; }
 .games tr.group-item .game-cell { padding-left: 24px; }
-.games tr.group-item .ui-keycard { width: 32px; }
+.games tr.group-item .game-cell > .ui-keycard { width: 32px; }
 .games tr.group-item .game-title { font-size: 14px; font-weight: 600; }
 .group-toggle { font: inherit; font-size: 12px; font-weight: 700; padding: 1px 10px; border: 0; border-radius: 999px; background: var(--info-bg); color: var(--info); cursor: pointer; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; }

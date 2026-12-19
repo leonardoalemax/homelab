@@ -10,7 +10,7 @@ import { AccountAvatar } from "./AccountAvatar";
 import { MultiSelect } from "./MultiSelect";
 import { IgdbLinkModal } from "./IgdbLinkModal";
 import { useTTBSync } from "./TTBSync";
-import { Button, ButtonLink, FilterTabs, KeyCard, PageHeader, Pill, PlatformBadge, SearchField, SegmentedControl, StatusToggles } from "@/ui";
+import { Button, ButtonLink, FilterTabs, KeyCard, KeyCardStack, PageHeader, Pill, PlatformBadge, SearchField, SegmentedControl, StatusToggles } from "@/ui";
 
 const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "igdb", "sort"] as const;
 // Progresso (instalado/terminado/abandonado), horas e IGDB são assunto do
@@ -189,6 +189,9 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
   const shownTitle = (g: Game) => (isBacklog && g.igdb_name ? g.igdb_name : g.title);
   const shownCover = (g: Game) => (isBacklog && g.igdb_cover_url ? g.igdb_cover_url : g.cover_url);
   const storeTitle = (g: Game) => (shownTitle(g) !== g.title ? `Na loja: ${g.title}` : undefined);
+
+  // cópias do mesmo jogo: um cartão por cópia, empilhados (cada um na cor da sua plataforma)
+  const stackCards = (grp: Group) => grp.items.map((it) => ({ title: shownTitle(it), cover: shownCover(it), platform: it.platforms[0] }));
 
   // a busca do modal funciona também sem o IGDB no ar (procura no cache)
   const igdbCell = (g: Game, others: Game[] = []) =>
@@ -441,12 +444,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
             return (
               <div key={grp.key} className={`card-tile ${progressClass(a)}`}>
                 <Link href={`/jogos/${g.id}`} title={storeTitle(g)}>
-                  <KeyCard
-                    title={shownTitle(g)}
-                    cover={shownCover(g)}
-                    platform={a.platforms[0]}
-                    dimmed={!isBacklog && !g.backlog}
-                  />
+                  {grp.items.length > 1 ? (
+                    <KeyCardStack cards={stackCards(grp)} />
+                  ) : (
+                    <KeyCard title={shownTitle(g)} cover={shownCover(g)} platform={a.platforms[0]} dimmed={!isBacklog && !g.backlog} />
+                  )}
                   <span className="card-tile-title">{shownTitle(g)}</span>
                 </Link>
                 <span className="card-tile-sub">
@@ -510,7 +512,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                     <tr className={`${progressClass(a)} ${open ? "group-open" : ""}`}>
                       <td>
                         <div className="game-cell">
-                          <KeyCard compact title={shownTitle(g)} cover={shownCover(g)} platform={a.platforms[0]} missing={unlinkedRow && !shownCover(g)} />
+                          {many ? (
+                            <KeyCardStack compact cards={stackCards(grp)} />
+                          ) : (
+                            <KeyCard compact title={shownTitle(g)} cover={shownCover(g)} platform={a.platforms[0]} missing={unlinkedRow && !shownCover(g)} />
+                          )}
                           <div>
                             <Link className="game-title" href={`/jogos/${g.id}`} title={storeTitle(g)}>
                               {shownTitle(g)}
