@@ -23,9 +23,22 @@
       pending.set(id, { resolve, reject });
       window.postMessage({ __inventario: "fetch-all", id, urls, headers }, location.origin);
     });
+  // Xbox: pede ao hook (world MAIN) os dados do cache do app
+  const snapshot = () =>
+    new Promise((resolve, reject) => {
+      const id = ++reqId;
+      pending.set(id, { resolve, reject });
+      window.postMessage({ __inventario: "xbox-snapshot", id }, location.origin);
+    });
   window.addEventListener("message", (ev) => {
     const m = ev.data;
     if (ev.source !== window || !m || !m.__inventario) return;
+    if (m.__inventario === "xbox-snapshot-result" && pending.has(m.id)) {
+      const p = pending.get(m.id);
+      pending.delete(m.id);
+      m.error ? p.reject(new Error(m.error)) : p.resolve(m.snapshot);
+      return;
+    }
     if (m.__inventario === "response") {
       source.onResponse(m.url, m.data, st);
       if (source.ready?.(st) && !st.games && !st.busy) collect();
@@ -94,6 +107,17 @@
     }
     render();
     if (configured && source.autoCollect) collect();
+    if (configured && source.poll) waitReady();
+  }
+
+  // fontes sem respostas para observar (Xbox): olha o cache a cada 2s até o
+  // perfil carregar (o site é uma SPA: a pessoa pode navegar até o perfil)
+  async function waitReady() {
+    try {
+      if (!st.games && !st.busy && (await source.poll(st, snapshot))) return collect();
+    } catch {}
+    render();
+    if (!st.games) setTimeout(waitReady, 2000);
   }
 
   async function collect() {
@@ -102,7 +126,8 @@
     st.result = null;
     render();
     try {
-      st.games = await source.collect(st, fetchAll);
+      st.warning = "";
+      st.games = await source.collect(st, fetchAll, snapshot);
       const existing = await bg("games", { store: source.store });
       st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
       st.checked = new Set(st.games.filter((g) => !g.skip).map((g) => g.title));
@@ -150,6 +175,7 @@
     const games = [...groups.novo, ...groups.conta].filter((g) => st.checked.has(g.title));
     st.busy = true;
     st.error = "";
+    st.notes = [];
     render();
     try {
       const isNew = !st.accounts.some((a) => a.name === acc);
@@ -163,6 +189,7 @@
         },
       });
       st.result = res;
+      if (source.afterSync) st.notes = await source.afterSync(st, acc, bg);
       await chrome.storage.local.set({ [storeKey]: acc });
       selectedAccount = acc;
       if (isNew) st.accounts = (await bg("accounts")).filter((a) => !a.platform || a.platform === source.accountPlatform);
@@ -210,6 +237,7 @@
       html += `<p class="ok">Sincronizado: ${r.created.length} novos, ${r.updated} atualizados em <b>${esc(r.account)}</b>.${
         st.result.ttb_sync_started ? " Buscando os tempos no IGDB…" : ""
       }</p>`;
+      for (const n of st.notes || []) html += `<p class="ok">${esc(n)}</p>`;
     }
     if (st.games && !st.busy) {
       const g = classify();
@@ -223,8 +251,10 @@
     body.innerHTML = html;
 
     const n = st.games ? [...classify().novo, ...classify().conta].filter((g) => st.checked.has(g.title)).length : 0;
+    // com afterSync (Xbox) o botão vale mesmo sem jogo novo: manda as conquistas e o Game Pass
+    const canSync = n || (source.afterSync && st.games);
     footer.innerHTML = `<button data-act="collect" ${st.busy ? "disabled" : ""}>${st.games ? "Recarregar" : "Ler biblioteca"}</button>
-      <button class="primary" data-act="sync" ${st.busy || !n ? "disabled" : ""}>Sincronizar${n ? ` ${n}` : ""}</button>`;
+      <button class="primary" data-act="sync" ${st.busy || !canSync ? "disabled" : ""}>Sincronizar${n ? ` ${n}` : ""}</button>`;
   }
 
   root.addEventListener("click", (ev) => {
@@ -244,7 +274,7 @@
       const btn = footer.querySelector("[data-act=sync]");
       const n = [...classify().novo, ...classify().conta].filter((g) => st.checked.has(g.title)).length;
       btn.textContent = `Sincronizar${n ? ` ${n}` : ""}`;
-      btn.disabled = !n;
+      btn.disabled = !n && !source.afterSync;
     }
   });
   root.addEventListener("input", (ev) => {

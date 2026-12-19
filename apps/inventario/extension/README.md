@@ -1,4 +1,4 @@
-# Extensão do Chrome: sync PSN / Nintendo
+# Extensão do Chrome: sync PSN / Nintendo / Xbox
 
 Lê a biblioteca da conta logada no navegador e manda para o inventário via
 `POST /api/import/library`. Não guarda senha nem cookie: usa a sessão que você
@@ -22,6 +22,14 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
 - **Nintendo:** abra os cartões de jogo virtuais em
   <https://accounts.nintendo.com/portal/vgcs>. A janela lê a lista assim que a
   página carrega (a própria página pede todos os cartões de uma vez).
+- **Xbox:** abra o seu perfil em <https://play.xbox.com> (avatar → Perfil, ou
+  `play.xbox.com/user/<gamertag>`). A janela espera a lista de conquistas
+  carregar (rola a página sozinha se precisar). **Sincronizar** manda os jogos
+  para a biblioteca (loja Microsoft Store), as conquistas e o gamerscore para
+  `POST /api/import/xbox-achievements` (lotes de 100; aparecem em /trofeus, aba
+  Xbox) e o Game Pass ativo para **Assinaturas** (serviço "Xbox Game Pass", com
+  validade e renovação automática; preço e período continuam os que você
+  cadastrou). O perfil só lista jogos que você já abriu.
 
 Na janela:
 
@@ -38,7 +46,7 @@ Na janela:
 
 | Arquivo         | Papel |
 |-----------------|-------|
-| `hook.js`       | roda na página (world MAIN): observa as respostas JSON da PSN/Nintendo e busca as páginas seguintes com a sessão do site |
+| `hook.js`       | roda na página (world MAIN): observa as respostas JSON da PSN/Nintendo e busca as páginas seguintes com a sessão do site; no Xbox lê o cache do app |
 | `sources.js`    | um adaptador por site: como achar a lista, o usuário logado e como mapear cada item (console, demo, free to play) |
 | `panel.js`      | a janela (shadow DOM), comparação com o inventário e envio |
 | `background.js` | chama a API do inventário (sem CORS) com a chave salva |
@@ -49,4 +57,12 @@ que a própria página usa tem prioridade). A Nintendo usa a resposta da GraphQL
 (`wb.lp1.savanna.srv.nintendo.net/graphql`) que a página de cartões de jogo
 virtuais faz: `apparentPlatform` `NX` vira Switch e `OUNCE` vira Switch 2.
 
-Os links para as duas páginas ficam no popup da extensão (clique no ícone).
+O play.xbox.com busca os dados num worker, então não há resposta para observar:
+o `hook.js` acha o `QueryClient` do React Query pela árvore do React e lê as
+consultas `gameProgressFull` (todos os jogos com conquistas), `people/person`
+(gamertag, gamerscore, avatar), `userTitleHistoryWithAchievementsProgress`
+(aparelhos dos ~20 jogos recentes: `0` console, `4` PC) e `bulkEntitlements`
+(`CFQ7TTC0KGQ8` = Game Pass Ultimate). Plataforma: conquistas versão 1 → Xbox 360;
+jogado só no PC → PC; o resto → Xbox Series X|S. Só esses campos saem da página.
+
+Os links para as páginas ficam no popup da extensão (clique no ícone).

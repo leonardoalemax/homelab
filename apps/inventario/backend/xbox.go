@@ -36,6 +36,7 @@ type xboxTitleIn struct {
 	GamerscoreTotal int        `json:"gamerscore_total"`
 	Progress        int        `json:"progress"`
 	LastPlayed      *time.Time `json:"last_played"`
+	Rank            *int       `json:"rank"` // posição na lista do Xbox (0 = jogado mais recentemente)
 }
 
 type xboxImport struct {
@@ -60,6 +61,7 @@ type xboxTitle struct {
 	GamerscoreTotal int        `json:"gamerscore_total" db:"gamerscore_total"`
 	Progress        int        `json:"progress" db:"progress"`
 	LastPlayed      *time.Time `json:"last_played" db:"last_played"`
+	RecentRank      *int       `json:"recent_rank" db:"recent_rank"`
 	SyncedAt        time.Time  `json:"-" db:"synced_at"`
 }
 
@@ -130,14 +132,14 @@ func saveXboxBatch(ctx context.Context, tx pgx.Tx, in xboxImport) (int64, error)
 		}
 		b.Queue(`
 			INSERT INTO xbox_achievement_titles (account, title_id, name, icon_url, platforms, achieved, total,
-				gamerscore, gamerscore_total, progress, last_played, synced_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+				gamerscore, gamerscore_total, progress, last_played, recent_rank, synced_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 			ON CONFLICT (account, title_id) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url,
 				platforms = EXCLUDED.platforms, achieved = EXCLUDED.achieved, total = EXCLUDED.total,
 				gamerscore = EXCLUDED.gamerscore, gamerscore_total = EXCLUDED.gamerscore_total,
-				progress = EXCLUDED.progress, last_played = EXCLUDED.last_played, synced_at = EXCLUDED.synced_at`,
+				progress = EXCLUDED.progress, last_played = EXCLUDED.last_played, recent_rank = EXCLUDED.recent_rank, synced_at = EXCLUDED.synced_at`,
 			in.Account, t.TitleID, name, icon, cleanList(t.Platforms), t.Achieved, t.Total,
-			t.Gamerscore, t.GamerscoreTotal, progress, t.LastPlayed, *in.StartedAt)
+			t.Gamerscore, t.GamerscoreTotal, progress, t.LastPlayed, t.Rank, *in.StartedAt)
 	}
 	if err := tx.SendBatch(ctx, b).Close(); err != nil {
 		return 0, err
@@ -175,7 +177,7 @@ func (s *server) xboxAchievements(w http.ResponseWriter, r *http.Request) {
 	rows, err = s.db.Query(r.Context(), `
 		SELECT * FROM xbox_achievement_titles
 		WHERE $1 = '' OR account = $1
-		ORDER BY last_played DESC NULLS LAST, name`, r.URL.Query().Get("account"))
+		ORDER BY last_played DESC NULLS LAST, recent_rank NULLS LAST, name`, r.URL.Query().Get("account"))
 	if err != nil {
 		reply(w, nil, err)
 		return

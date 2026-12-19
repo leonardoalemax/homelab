@@ -167,6 +167,7 @@ export type XboxTitle = {
   gamerscore_total: number;
   progress: number;
   last_played: string | null;
+  recent_rank: number | null;
 };
 
 export type XboxAchievements = { accounts: XboxAccount[]; titles: XboxTitle[] };

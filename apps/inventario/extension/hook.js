@@ -37,10 +37,94 @@
     return origSend.apply(this, arguments);
   };
 
+  // Xbox (play.xbox.com): o app não expõe as respostas como fetch da página
+  // (busca por um worker); os dados ficam no cache do React Query. Achamos o
+  // QueryClient pela árvore do React e lemos as consultas do perfil.
+  let queryClient = null;
+  function findQueryClient() {
+    if (queryClient) return queryClient;
+    const els = [document.documentElement, document.body, ...document.querySelectorAll("body > *, body > * > *")];
+    let fiber = null;
+    for (const el of els) {
+      const k = el && Object.keys(el).find((k) => k.startsWith("__reactContainer$") || k.startsWith("__reactFiber$"));
+      if (k) {
+        fiber = el[k];
+        break;
+      }
+    }
+    const stack = fiber ? [fiber.stateNode?.current || fiber] : [];
+    for (let n = 0; stack.length && n < 300000; n++) {
+      const f = stack.pop();
+      const c = f.memoizedProps?.client;
+      if (c && typeof c.getQueryCache === "function") return (queryClient = c);
+      if (f.sibling) stack.push(f.sibling);
+      if (f.child) stack.push(f.child);
+    }
+    return null;
+  }
+  function xboxSnapshot() {
+    const qc = findQueryClient();
+    if (!qc) return { error: "a página do Xbox ainda não carregou" };
+    const all = qc.getQueryCache().getAll();
+    const data = (test) => all.find((q) => test(q.queryKey) && q.state.status === "success")?.state.data;
+    const k = (key) => JSON.stringify(key);
+    const person = data((q) => q[0] === "user" && q[1] === "active" && /"people","person"\]$/.test(k(q)));
+    const progress = data((q) => /"gameProgressFull"/.test(k(q)));
+    const ents = data((q) => /"bulkEntitlements"/.test(k(q)));
+    const history = data((q) => q[0] === "user" && q[1] === "active" && /userTitleHistoryWithAchievementsProgress/.test(k(q)));
+    // a lista completa de jogos só carrega quando a seção de conquistas aparece:
+    // rola a página até o fim para o app buscá-la (o painel pergunta de novo em 2s)
+    if (person && !progress) {
+      document.querySelectorAll("body *").forEach((el) => {
+        if (el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
+      });
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+    // só os campos que a extensão usa (sem tokens nem o resto do estado do app)
+    return {
+      person: person && {
+        xuid: person.xuid,
+        gamertag: person.gamertag?.uniqueGamertag || person.gamertag?.base,
+        gamerscore: person.gamerscore,
+        gamerpicUrl: person.gamerpicUrl,
+      },
+      progress: progress && {
+        targetXuid: progress.targetXuid,
+        hasMoreTitles: progress.hasMoreTitles,
+        rows: progress.rows.map((r) => ({
+          titleId: r.titleId,
+          titleName: r.titleName,
+          achievementsEarned: r.achievementsEarned,
+          achievementsTotal: r.achievementsTotal,
+          gamerscoreEarned: r.gamerscoreEarned,
+          gamerscoreTotal: r.gamerscoreTotal,
+          completionPercent: r.completionPercent,
+          lastPlayed: r.lastPlayed,
+          artUrl: r.titleArt?.url,
+          productId: r.navigation?.productId,
+          achievementsVersion: r.navigation?.titleAchievements?.achievementsVersion,
+        })),
+      },
+      devices: Object.fromEntries((history?.titleInfos || []).map((t) => [t.titleId, t.devices])),
+      entitlements: ents ? Object.values(ents.entitlements || {}).map(({ productId, status, endDate, autoRenew, isTrial }) => ({ productId, status, endDate, autoRenew, isTrial })) : [],
+    };
+  }
+
   // Pedidos do painel: buscar todas as páginas de uma URL já vista.
   window.addEventListener("message", async (ev) => {
     const m = ev.data;
-    if (ev.source !== window || !m || m.__inventario !== "fetch-all") return;
+    if (ev.source !== window || !m) return;
+    if (m.__inventario === "xbox-snapshot") {
+      let res;
+      try {
+        res = { snapshot: xboxSnapshot() };
+      } catch (e) {
+        res = { error: String(e.message || e) };
+      }
+      window.postMessage({ __inventario: "xbox-snapshot-result", id: m.id, ...res }, ORIGIN);
+      return;
+    }
+    if (m.__inventario !== "fetch-all") return;
     try {
       const pages = [];
       for (const url of m.urls) {

@@ -126,7 +126,100 @@ window.INVENTARIO_SOURCES = [
       return out;
     },
   },
+  {
+    // Xbox (play.xbox.com/user/<gamertag>): o perfil traz todos os jogos já
+    // jogados com conquistas e gamerscore, e o Game Pass da conta. O hook.js lê
+    // isso do cache do app (não há respostas JSON para observar).
+    id: "xbox",
+    label: "Xbox",
+    store: "Microsoft Store",
+    accountPlatform: "Xbox",
+    match: () => location.hostname === "play.xbox.com",
+    hint: "Abra o seu perfil (foto no canto → Perfil, ou play.xbox.com/user/<gamertag>) e espere a lista de conquistas carregar.",
+    autoCollect: false,
+    onResponse() {},
+    // pronto quando o perfil do usuário logado já está no cache
+    async poll(st, snapshot) {
+      const snap = await snapshot();
+      const p = snap.person;
+      if (p) {
+        st.profile.name ||= p.gamertag;
+        st.profile.avatar ||= p.gamerpicUrl;
+      }
+      return Boolean(p && snap.progress && snap.progress.targetXuid === p.xuid);
+    },
+    async collect(st, _fetchAll, snapshot) {
+      const snap = await snapshot();
+      const p = snap.person;
+      if (!p || !snap.progress) throw new Error(this.hint);
+      if (snap.progress.targetXuid !== p.xuid) throw new Error("Esta página é o perfil de outra pessoa: abra o seu.");
+      if (snap.progress.hasMoreTitles) st.warning = "O Xbox ainda não mandou todos os jogos: role a lista de conquistas até o fim e clique em Recarregar.";
+      st.xbox = snap;
+      return snap.progress.rows.map((r) => ({
+        title: cleanTitle(r.titleName),
+        platforms: [xboxPlatform(r, snap.devices[r.titleId])],
+        modality: DEMO_RE.test(r.titleName) ? "Demo" : "Licença",
+        cover_url: (r.artUrl || "").replace(/^http:/, "https:"),
+        skip: APP_RE.test(cleanTitle(r.titleName)) ? "app" : undefined,
+      }));
+    },
+    // Depois da biblioteca: conquistas (em lotes) e Game Pass.
+    async afterSync(st, account, bg) {
+      const snap = st.xbox;
+      if (!snap) return [];
+      const started = new Date().toISOString();
+      const rows = snap.progress.rows.filter((r) => r.achievementsTotal > 0 || r.gamerscoreTotal > 0);
+      const titles = rows.map((r, rank) => ({
+        rank,
+        title_id: String(r.titleId),
+        name: cleanTitle(r.titleName),
+        icon_url: (r.artUrl || "").replace(/^http:/, "https:"),
+        platforms: [xboxPlatform(r, snap.devices[r.titleId])],
+        achieved: r.achievementsEarned || 0,
+        total: r.achievementsTotal || 0,
+        gamerscore: r.gamerscoreEarned || 0,
+        gamerscore_total: r.gamerscoreTotal || 0,
+        progress: Math.round(r.completionPercent || 0),
+        last_played: r.lastPlayed ? new Date(r.lastPlayed).toISOString() : null,
+      }));
+      const BATCH = 100;
+      for (let i = 0; i === 0 || i < titles.length; i += BATCH) {
+        await bg("xboxAchievements", {
+          payload: {
+            account,
+            xuid: snap.person.xuid,
+            avatar_url: i === 0 ? snap.person.gamerpicUrl || "" : "",
+            gamerscore: i === 0 ? snap.person.gamerscore : undefined,
+            started_at: started,
+            final: i + BATCH >= titles.length,
+            titles: titles.slice(i, i + BATCH),
+          },
+        });
+      }
+      const notes = [`${titles.length} jogos com conquistas enviados (gamerscore ${Number(snap.person.gamerscore || 0).toLocaleString("pt-BR")}).`];
+      for (const e of snap.entitlements.filter((e) => e.status === "Active")) {
+        const plan = XBOX_PASS_PLANS[e.productId];
+        if (!plan) continue;
+        await bg("subscription", {
+          payload: { account, service: "Xbox Game Pass", plan: plan + (e.isTrial ? " (teste)" : ""), expires_at: e.endDate || null, auto_renew: Boolean(e.autoRenew) },
+        });
+        notes.push(`Game Pass ${plan}: renova em ${e.endDate ? new Date(e.endDate).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "?"}.`);
+      }
+      return notes;
+    },
+  },
 ];
+
+// Game Pass por productId (o perfil só traz o id do produto da assinatura)
+const XBOX_PASS_PLANS = { CFQ7TTC0KGQ8: "Ultimate" };
+
+// devices do title hub: 0 = console Xbox, 4 = PC (só vem para os ~20 jogos recentes).
+// Conquistas versão 1 são da era do Xbox 360.
+function xboxPlatform(row, devices) {
+  if (row.achievementsVersion === 1) return "Xbox 360";
+  if (devices && devices.length && devices.includes(4) && !devices.includes(0)) return "PC";
+  return "Xbox Series X|S";
+}
 
 // mesma ideia do normTitle do backend (só para a prévia de novos/existentes)
 window.inventarioNorm = (t) =>

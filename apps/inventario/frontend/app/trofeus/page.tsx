@@ -23,7 +23,8 @@ import {
 type Source = "psn" | "steam" | "xbox";
 
 /** Página que a extensão do Chrome lê para sincronizar o Xbox. */
-const XBOX_SYNC_URL = "https://www.xbox.com/pt-BR/play/achievements";
+// a extensão lê o perfil (play.xbox.com/user/<gamertag>): a home tem o link "Perfil" no avatar
+const XBOX_SYNC_URL = "https://play.xbox.com/";
 
 /** Conta e jogo num formato só, para PSN (troféus) e Steam (conquistas). */
 type AccountView = {
@@ -80,9 +81,9 @@ const SOURCES = {
     label: "Xbox",
     integration: "",
     sync: null,
-    button: "Abrir xbox.com",
+    button: "Abrir Xbox",
     perfect: "100%",
-    subtitle: "Conquistas das suas contas Xbox. O sync é feito pela extensão do Chrome, com a sessão do xbox.com.",
+    subtitle: "Conquistas das suas contas Xbox. O sync é feito pela extensão do Chrome, no seu perfil em play.xbox.com.",
     notConfigured: null,
   },
 };
@@ -194,7 +195,7 @@ function TrophiesView() {
           <p className="muted" style={{ margin: 0 }}>
             Nada sincronizado ainda.{" "}
             {source === "xbox"
-              ? "Com a extensão do inventário instalada, abra xbox.com logado na conta: a janela da extensão lê as conquistas e sincroniza."
+              ? "Com a extensão do inventário instalada, abra o seu perfil em play.xbox.com logado na conta: a janela da extensão lê as conquistas, os jogos e o Game Pass e sincroniza."
               : enabled
                 ? `Clique em “${cfg.button}”.`
                 : ""}

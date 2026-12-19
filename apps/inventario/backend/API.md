@@ -138,6 +138,16 @@ Filtro: `account`.
     GET  /api/achievements[?account=nome]   {accounts: [{account, steam_id, avatar_url, steam_level,
                        achievements, perfect_games, games, synced_at}], titles: [{account, app_id, name,
                        icon_url, achieved, total, playtime_minutes, last_unlocked}]}, mais recentes primeiro
+    POST /api/import/xbox-achievements   um lote de conquistas do Xbox (quem manda é a extensão do Chrome):
+                       {account, xuid, avatar_url, gamerscore?, started_at, final, titles: [{title_id, name,
+                       icon_url, platforms, achieved, total, gamerscore, gamerscore_total, progress,
+                       last_played, rank}]}. Todos os lotes de uma leitura usam o mesmo started_at; o lote
+                       com final=true apaga os jogos da conta que não vieram (synced_at < started_at).
+                       gamerscore ausente mantém o valor salvo; rank é a posição na lista do Xbox (0 = mais recente)
+    GET  /api/xbox-achievements[?account=nome]   {accounts: [{account, xuid, avatar_url, gamerscore,
+                       achievements, perfect_games, games, synced_at}], titles: [{account, title_id, name,
+                       icon_url, platforms, achieved, total, gamerscore, gamerscore_total, progress,
+                       last_played, recent_rank}]}, mais recentes primeiro
 
 ## Exemplos
 

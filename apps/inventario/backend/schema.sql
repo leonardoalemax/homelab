@@ -209,3 +209,6 @@ CREATE TABLE IF NOT EXISTS xbox_achievement_titles (
     synced_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (account, title_id)
 );
+-- Xbox: o perfil não traz a data em que cada jogo foi jogado, só a ordem (mais
+-- recente primeiro); recent_rank guarda essa posição
+ALTER TABLE xbox_achievement_titles ADD COLUMN IF NOT EXISTS recent_rank INT;
