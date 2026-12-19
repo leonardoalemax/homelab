@@ -1,6 +1,18 @@
 -- a view depende de games: sai antes de qualquer migração e volta no fim
 DROP VIEW IF EXISTS games_view;
 
+-- search_key: texto "minificado" das buscas, igual ao searchKey do Go: sem
+-- acento, minúsculo, todo caractere especial (":", "-", "™"…) vira espaço e
+-- espaços repetidos viram um. "Need for Speed™ Unbound" = "need for speed unbound".
+CREATE OR REPLACE FUNCTION search_key(t text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+    SELECT btrim(regexp_replace(
+        translate(lower(coalesce(t, '')),
+                  'áàâãäåéèêëíìîïóòôõöúùûüçñýÿ',
+                  'aaaaaaeeeeiiiiooooouuuucnyy'),
+        '[^[:alnum:]]+', ' ', 'g'))
+$$;
+
 CREATE TABLE IF NOT EXISTS accounts (
     id          BIGSERIAL PRIMARY KEY,
     name        TEXT NOT NULL UNIQUE,

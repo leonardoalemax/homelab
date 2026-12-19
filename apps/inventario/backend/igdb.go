@@ -128,10 +128,30 @@ type igdbGame struct {
 	} `json:"alternative_names"`
 }
 
-// searchQuery escapa o texto para o "search" do Apicalypse, sempre em
-// minúsculas: títulos de loja TODO EM CAIXA ALTA ("ALIENATION") acham menos.
+// searchKey é o texto "minificado" usado em todas as buscas: sem ™/®, sem
+// acento, minúsculo e com qualquer caractere especial (":", "-", "'", "™"…)
+// virando espaço, espaços repetidos juntados. Assim "Need for Speed™ Unbound"
+// e "Need for Speed: Unbound" buscam os dois "need for speed unbound".
+// O banco tem a mesma conta na função search_key (schema.sql).
+func searchKey(text string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(strings.ToLower(text)) {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		default:
+			b.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// searchQuery prepara o texto para o "search" do Apicalypse: a chave
+// minificada (títulos de loja TODO EM CAIXA ALTA, com ™ ou pontuação acham
+// menos), com escape por garantia.
 func searchQuery(text string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.ToLower(text))
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(searchKey(text))
 }
 
 func (c *igdbClient) search(ctx context.Context, title string) ([]igdbGame, error) {

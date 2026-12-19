@@ -306,8 +306,8 @@ func (s *server) igdbSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	// IGDB fora (ou sem credenciais): procura no cache
 	rows, qerr := s.db.Query(ctx, "SELECT "+igdbCols+` FROM titles
-		WHERE fetched_at IS NOT NULL AND (igdb_id::text = $1 OR lower(name) LIKE '%' || lower($1) || '%')
-		ORDER BY lower(name) = lower($1) DESC, lower(name) LIMIT 20`, q)
+		WHERE fetched_at IS NOT NULL AND (igdb_id::text = $1 OR search_key(name) LIKE '%' || $2 || '%')
+		ORDER BY search_key(name) = $2 DESC, lower(name) LIMIT 20`, q, searchKey(q))
 	if qerr != nil {
 		reply(w, nil, qerr)
 		return

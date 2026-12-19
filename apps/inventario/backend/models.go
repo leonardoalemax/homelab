@@ -203,9 +203,9 @@ func (g *Game) validate() error {
 func (Game) filters(r *http.Request) ([]string, []any) {
 	q := r.URL.Query()
 	b := &whereBuilder{}
-	if s := strings.TrimSpace(q.Get("q")); s != "" {
-		// acha pelo título da loja ou pelo do IGDB
-		b.add("concat_ws(' ', title, igdb_name) ILIKE '%' || %s || '%'", s)
+	if s := searchKey(q.Get("q")); s != "" {
+		// acha pelo título da loja ou pelo do IGDB, os dois minificados (ver searchKey)
+		b.add("search_key(concat_ws(' ', title, igdb_name)) LIKE '%' || %s || '%'", s)
 	}
 	// arrays: basta ter algum dos valores pedidos
 	if v := values(q, "platform"); len(v) > 0 {

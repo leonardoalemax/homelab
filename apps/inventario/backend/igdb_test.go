@@ -67,3 +67,18 @@ func TestTTBHours(t *testing.T) {
 		t.Errorf("fallback hastily: got %v", h)
 	}
 }
+
+func TestSearchKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"Need for Speed™ Unbound":      "need for speed unbound",
+		"Need for Speed: Unbound":      "need for speed unbound",
+		"  NEED  for-Speed — Unbound ": "need for speed unbound",
+		"Pokémon™ Legends: Z-A":        "pokemon legends z a",
+		"Tom Clancy's The Division®":   "tom clancy s the division",
+		`Say "hi"\`:                    "say hi",
+	} {
+		if got := searchKey(in); got != want {
+			t.Errorf("searchKey(%q) = %q, quero %q", in, got, want)
+		}
+	}
+}

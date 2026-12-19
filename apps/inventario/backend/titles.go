@@ -133,9 +133,9 @@ func (s *server) trophyLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := "SELECT * FROM (" + strings.Join(parts, " UNION ALL ") + `) x
-		WHERE ($1 = '' OR lower(name) LIKE '%' || lower($1) || '%') AND (NOT $2 OR title_ref IS NULL)
+		WHERE ($1 = '' OR search_key(name) LIKE '%' || $1 || '%') AND (NOT $2 OR title_ref IS NULL)
 		ORDER BY lower(name), platform, account LIMIT 50`
-	rows, err := s.db.Query(r.Context(), q, strings.TrimSpace(qs.Get("q")), qs.Get("unlinked") == "true")
+	rows, err := s.db.Query(r.Context(), q, searchKey(qs.Get("q")), qs.Get("unlinked") == "true")
 	if err != nil {
 		reply(w, nil, err)
 		return
