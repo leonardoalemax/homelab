@@ -1,95 +1,195 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { api, fmtDate, type Meta, type Trophies, type TrophyAccount, type TrophyTitle } from "@/lib/api";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { api, fmtDate, type Achievements, type Meta, type Trophies } from "@/lib/api";
 import { useFetch } from "@/lib/hooks";
-import { Button, Card, FilterTabs, PageHeader, Pill, PlatformBadge, ProgressBar, SearchField, TrophyCounts } from "@/ui";
+import {
+  Button,
+  Card,
+  FilterTabs,
+  Icon,
+  PageHeader,
+  Pill,
+  PlatformBadge,
+  ProgressBar,
+  SearchField,
+  SegmentedControl,
+  TrophyCounts,
+} from "@/ui";
 
-type SyncReply = { accounts: { account: string; titles: number; trophy_level: number }[]; errors: string[] };
+type Source = "psn" | "steam";
+
+/** Conta e jogo num formato só, para PSN (troféus) e Steam (conquistas). */
+type AccountView = {
+  name: string;
+  avatar: string | null;
+  level: number;
+  levelHint: string;
+  progress?: number;
+  games: number;
+  syncedAt: string;
+  counts: ReactNode;
+};
+type TitleView = {
+  key: string;
+  account: string;
+  name: string;
+  icon: string | null;
+  platforms: string[];
+  progress: number;
+  perfect: boolean;
+  counts: ReactNode;
+  last: string | null;
+};
+
+const SOURCES = {
+  psn: {
+    label: "PlayStation",
+    integration: "psn",
+    sync: "sync/trophies",
+    button: "Sincronizar troféus",
+    perfect: "Platinado",
+    subtitle: "Troféus das suas contas da PSN. O sync é separado do da biblioteca.",
+    notConfigured: (
+      <>
+        Nenhuma conta da PSN configurada. Ponha um NPSSO por conta em <code>INVENTARIO_PSN_NPSSO</code> (separados por vírgula) e reinicie a API.
+      </>
+    ),
+  },
+  steam: {
+    label: "Steam",
+    integration: "steam",
+    sync: "sync/achievements",
+    button: "Sincronizar conquistas",
+    perfect: "100%",
+    subtitle: "Conquistas das suas contas Steam (jogos já jogados que têm conquistas). O sync é separado do da biblioteca.",
+    notConfigured: (
+      <>
+        Steam não configurada. Preencha <code>INVENTARIO_STEAM_API_KEY</code> e <code>INVENTARIO_STEAM_IDS</code> e reinicie a API.
+      </>
+    ),
+  },
+} as const;
 
 const SORTS: [string, string][] = [
-  ["recent", "Jogados recentemente"],
+  ["recent", "Mais recentes"],
   ["progress", "Mais completos"],
   ["-progress", "Menos completos"],
   ["name", "Nome A–Z"],
 ];
 
+type SyncReply = { accounts: Record<string, string | number>[]; errors: string[] };
+
 export default function TrophiesPage() {
-  const meta = useFetch<Meta>("meta").data ?? {};
-  const psnEnabled = Boolean(meta.integrations?.includes("psn"));
-  const { data, error, loading, reload } = useFetch<Trophies>("trophies");
+  return (
+    <Suspense>
+      <TrophiesView />
+    </Suspense>
+  );
+}
+
+function TrophiesView() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const source: Source = params.get("fonte") === "steam" ? "steam" : "psn";
+  const cfg = SOURCES[source];
+
+  const meta = useFetch<Meta>("meta").data;
+  const enabled = Boolean(meta?.integrations?.includes(cfg.integration));
+  const psn = useFetch<Trophies>(source === "psn" ? "trophies" : null);
+  const steam = useFetch<Achievements>(source === "steam" ? "achievements" : null);
+  const current = source === "psn" ? psn : steam;
+
   const [account, setAccount] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("recent");
   const [sync, setSync] = useState<{ busy?: boolean; ok?: string; errors?: string[] }>({});
 
+  function pickSource(s: Source) {
+    setAccount("");
+    setSync({});
+    router.replace(s === "psn" ? path : `${path}?fonte=${s}`, { scroll: false });
+  }
+
   async function runSync() {
     setSync({ busy: true });
     try {
-      const res = await api<SyncReply>("sync/trophies", { method: "POST" });
-      const ok = res.accounts.map((a) => `${a.account}: nível ${a.trophy_level}, ${a.titles} jogos`).join(" · ");
-      setSync({ ok: `Troféus atualizados — ${ok}.`, errors: res.errors });
-      reload();
+      const res = await api<SyncReply>(cfg.sync, { method: "POST" });
+      const ok = res.accounts
+        .map((a) => (source === "psn" ? `${a.account}: nível ${a.trophy_level}, ${a.titles} jogos` : `${a.account}: ${a.achievements} conquistas em ${a.games} jogos`))
+        .join(" · ");
+      setSync({ ok: `Atualizado — ${ok}.`, errors: res.errors });
+      current.reload();
     } catch (e) {
       setSync({ errors: [(e as Error).message] });
     }
   }
 
-  const accounts = data?.accounts ?? [];
+  const { accounts, titles: allTitles } = useMemo(() => toView(source, psn.data, steam.data), [source, psn.data, steam.data]);
   const titles = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const list = (data?.titles ?? []).filter((t) => (!account || t.account === account) && (!term || t.name.toLowerCase().includes(term)));
-    const by: Record<string, (a: TrophyTitle, b: TrophyTitle) => number> = {
-      recent: (a, b) => (b.last_updated ?? "").localeCompare(a.last_updated ?? ""),
+    const list = allTitles.filter((t) => (!account || t.account === account) && (!term || t.name.toLowerCase().includes(term)));
+    const by: Record<string, (a: TitleView, b: TitleView) => number> = {
+      recent: (a, b) => (b.last ?? "").localeCompare(a.last ?? ""),
       progress: (a, b) => b.progress - a.progress,
       "-progress": (a, b) => a.progress - b.progress,
       name: (a, b) => a.name.localeCompare(b.name, "pt-BR"),
     };
     return [...list].sort(by[sort]);
-  }, [data, account, q, sort]);
-  const platinums = titles.filter((t) => t.earned_platinum > 0).length;
+  }, [allTitles, account, q, sort]);
+  const perfect = titles.filter((t) => t.perfect).length;
 
   return (
     <>
       <PageHeader
         title="Troféus"
-        subtitle="Troféus das suas contas da PSN. O sync é separado do da biblioteca."
+        subtitle={cfg.subtitle}
         actions={
           <Button
             variant="primary"
             icon="trophy"
             onClick={runSync}
-            disabled={sync.busy || !psnEnabled}
-            title={psnEnabled ? "Lê nível, troféus e jogos de cada conta da PSN configurada" : "Configure INVENTARIO_PSN_NPSSO no .env do homelab"}
+            disabled={sync.busy || !enabled}
+            title={enabled ? `Lê as contas ${cfg.label} configuradas` : "Integração não configurada no .env do homelab"}
           >
-            {sync.busy ? "Sincronizando…" : "Sincronizar troféus"}
+            {sync.busy ? "Sincronizando…" : cfg.button}
           </Button>
         }
       />
 
-      {!psnEnabled && meta.integrations ? (
-        <p className="notice ttb-msg">
-          Nenhuma conta da PSN configurada. Ponha um NPSSO por conta em <code>INVENTARIO_PSN_NPSSO</code> (separados por vírgula) e reinicie a API.
-        </p>
-      ) : null}
+      <div className="trophy-source">
+        <SegmentedControl
+          label="Plataforma"
+          value={source}
+          onChange={pickSource}
+          options={[
+            { value: "psn", label: "PlayStation" },
+            { value: "steam", label: "Steam" },
+          ]}
+        />
+      </div>
+
+      {!enabled && meta ? <p className="notice ttb-msg">{cfg.notConfigured}</p> : null}
       {sync.ok ? <p className="notice ttb-msg">{sync.ok}</p> : null}
       {sync.errors?.length ? (
         <div className="error ttb-msg">
           {sync.errors.length === 1 ? sync.errors[0] : <ul className="plain-list">{sync.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
         </div>
       ) : null}
-      {error ? <p className="error">{error}</p> : null}
+      {current.error ? <p className="error">{current.error}</p> : null}
 
       {accounts.length ? (
         <div className="trophy-accounts">
           {accounts.map((a) => (
-            <AccountCard key={a.account} a={a} active={account === a.account} onPick={() => setAccount(account === a.account ? "" : a.account)} />
+            <AccountCard key={a.name} a={a} active={account === a.name} onPick={() => setAccount(account === a.name ? "" : a.name)} />
           ))}
         </div>
-      ) : !loading && !error ? (
+      ) : !current.loading && !current.error ? (
         <Card>
           <p className="muted" style={{ margin: 0 }}>
-            Nenhum troféu ainda. {psnEnabled ? "Clique em “Sincronizar troféus”." : ""}
+            Nada sincronizado ainda. {enabled ? `Clique em “${cfg.button}”.` : ""}
           </p>
         </Card>
       ) : null}
@@ -102,7 +202,7 @@ export default function TrophiesPage() {
                 label="Conta"
                 value={account}
                 onChange={setAccount}
-                tabs={[{ value: "", label: "Todas" }, ...accounts.map((a) => ({ value: a.account, label: a.account, count: a.games }))]}
+                tabs={[{ value: "", label: "Todas" }, ...accounts.map((a) => ({ value: a.name, label: a.name, count: a.games }))]}
               />
             ) : null}
             <SearchField label="Buscar jogo" placeholder="Buscar jogo…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -115,7 +215,7 @@ export default function TrophiesPage() {
             </select>
           </div>
           <p className="list-meta">
-            {titles.length} {titles.length === 1 ? "jogo" : "jogos"} · {platinums} {platinums === 1 ? "platinado" : "platinados"}
+            {titles.length} {titles.length === 1 ? "jogo" : "jogos"} · {perfect} {source === "psn" ? (perfect === 1 ? "platinado" : "platinados") : "com 100%"}
           </p>
           <div className="table-card">
             <table className="table trophy-table">
@@ -123,14 +223,14 @@ export default function TrophiesPage() {
                 <tr>
                   <th>Jogo</th>
                   <th style={{ width: "24%" }}>Progresso</th>
-                  <th>Troféus</th>
+                  <th>{source === "psn" ? "Troféus" : "Conquistas"}</th>
                   {accounts.length > 1 ? <th>Conta</th> : null}
-                  <th className="num">Último troféu</th>
+                  <th className="num">{source === "psn" ? "Último troféu" : "Última conquista"}</th>
                 </tr>
               </thead>
               <tbody>
                 {titles.map((t) => (
-                  <TitleRow key={`${t.account}:${t.np_communication_id}`} t={t} showAccount={accounts.length > 1} />
+                  <TitleRow key={t.key} t={t} wide={source === "steam"} perfectLabel={cfg.perfect} showAccount={accounts.length > 1} />
                 ))}
               </tbody>
             </table>
@@ -141,46 +241,121 @@ export default function TrophiesPage() {
   );
 }
 
-function AccountCard({ a, active, onPick }: { a: TrophyAccount; active: boolean; onPick: () => void }) {
+function toView(source: Source, psn: Trophies | null, steam: Achievements | null): { accounts: AccountView[]; titles: TitleView[] } {
+  if (source === "psn") {
+    return {
+      accounts: (psn?.accounts ?? []).map((a) => ({
+        name: a.account,
+        avatar: a.avatar_url,
+        level: a.trophy_level,
+        levelHint: `Nível ${a.trophy_level}, ${a.progress}% para o próximo`,
+        progress: a.progress,
+        games: a.games,
+        syncedAt: a.synced_at,
+        counts: <TrophyCounts earned={a} />,
+      })),
+      titles: (psn?.titles ?? []).map((t) => ({
+        key: `${t.account}:${t.np_communication_id}`,
+        account: t.account,
+        name: t.name,
+        icon: t.icon_url,
+        platforms: t.platforms,
+        progress: t.progress,
+        perfect: t.earned_platinum > 0,
+        counts: (
+          <TrophyCounts
+            size="sm"
+            earned={{ platinum: t.earned_platinum, gold: t.earned_gold, silver: t.earned_silver, bronze: t.earned_bronze }}
+            defined={{ platinum: t.defined_platinum, gold: t.defined_gold, silver: t.defined_silver, bronze: t.defined_bronze }}
+          />
+        ),
+        last: t.last_updated,
+      })),
+    };
+  }
+  return {
+    accounts: (steam?.accounts ?? []).map((a) => ({
+      name: a.account,
+      avatar: a.avatar_url,
+      level: a.steam_level,
+      levelHint: `Nível ${a.steam_level} na Steam`,
+      games: a.games,
+      syncedAt: a.synced_at,
+      counts: (
+        <ul className="ui-trophies" aria-label="Conquistas">
+          <li className="ui-trophy ui-trophy--gold" title="Conquistas desbloqueadas">
+            <Icon name="trophy" size={16} strokeWidth={2.4} />
+            {a.achievements.toLocaleString("pt-BR")} conquistas
+          </li>
+          <li className="ui-trophy ui-trophy--platinum" title="Jogos com todas as conquistas">
+            <Icon name="check" size={16} strokeWidth={2.4} />
+            {a.perfect_games} com 100%
+          </li>
+        </ul>
+      ),
+    })),
+    titles: (steam?.titles ?? []).map((t) => ({
+      key: `${t.account}:${t.app_id}`,
+      account: t.account,
+      name: t.name,
+      icon: t.icon_url,
+      platforms: ["PC"],
+      progress: t.total ? Math.floor((t.achieved / t.total) * 100) : 0,
+      perfect: t.total > 0 && t.achieved === t.total,
+      counts: (
+        <span className={`ui-trophy ui-trophy--gold ${t.achieved === t.total ? "" : "ui-trophy--pending"}`}>
+          <Icon name="trophy" size={13} strokeWidth={2.4} />
+          <span className="ui-trophy__n">
+            {t.achieved}/{t.total}
+          </span>
+        </span>
+      ),
+      last: t.last_unlocked,
+    })),
+  };
+}
+
+function AccountCard({ a, active, onPick }: { a: AccountView; active: boolean; onPick: () => void }) {
   return (
     <button type="button" className="ui-card trophy-account" aria-pressed={active} onClick={onPick} title="Filtrar pelos jogos desta conta">
       <div className="trophy-account__head">
-        {a.avatar_url ? <img className="trophy-account__avatar" src={a.avatar_url} alt="" /> : <span className="trophy-account__avatar" />}
+        <Avatar src={a.avatar} />
         <div>
-          <div className="trophy-account__name">{a.account}</div>
+          <div className="trophy-account__name">{a.name}</div>
           <div className="muted small">
-            {a.games} jogos · sincronizado {fmtDate(a.synced_at)}
+            {a.games} {a.games === 1 ? "jogo" : "jogos"} · sincronizado {fmtDate(a.syncedAt)}
           </div>
         </div>
-        <div className="trophy-account__level" title={`Nível ${a.trophy_level}, ${a.progress}% para o próximo`}>
+        <div className="trophy-account__level" title={a.levelHint}>
           <span>Nível</span>
-          {a.trophy_level}
+          {a.level}
         </div>
       </div>
-      <ProgressBar
-        height={8}
-        segments={[
-          { value: a.progress, tone: "info", label: "% para o próximo nível" },
-          { value: 100 - a.progress, tone: "rest", label: "% restante" },
-        ]}
-      />
-      <TrophyCounts earned={a} />
+      {a.progress !== undefined ? (
+        <ProgressBar
+          height={8}
+          segments={[
+            { value: a.progress, tone: "info", label: "% para o próximo nível" },
+            { value: 100 - a.progress, tone: "rest", label: "% restante" },
+          ]}
+        />
+      ) : null}
+      {a.counts}
     </button>
   );
 }
 
-function TitleRow({ t, showAccount }: { t: TrophyTitle; showAccount: boolean }) {
-  const earned = { platinum: t.earned_platinum, gold: t.earned_gold, silver: t.earned_silver, bronze: t.earned_bronze };
-  const defined = { platinum: t.defined_platinum, gold: t.defined_gold, silver: t.defined_silver, bronze: t.defined_bronze };
+function TitleRow({ t, wide, perfectLabel, showAccount }: { t: TitleView; wide: boolean; perfectLabel: string; showAccount: boolean }) {
+  const iconCls = `trophy-game__icon ${wide ? "trophy-game__icon--wide" : ""}`;
   return (
     <tr>
       <td>
         <div className="trophy-game">
-          {t.icon_url ? <img className="trophy-game__icon" src={t.icon_url} alt="" loading="lazy" /> : <span className="trophy-game__icon" />}
+          {t.icon ? <img className={iconCls} src={t.icon} alt="" loading="lazy" /> : <span className={iconCls} />}
           <div>
             <div className="trophy-game__name">
               {t.name}
-              {t.earned_platinum > 0 ? <Pill tone="info">Platinado</Pill> : t.progress === 100 ? <Pill tone="ok">100%</Pill> : null}
+              {t.perfect ? <Pill tone="info">{perfectLabel}</Pill> : null}
             </div>
             <div className="badges">
               {t.platforms.map((p) => (
@@ -196,11 +371,21 @@ function TitleRow({ t, showAccount }: { t: TrophyTitle; showAccount: boolean }) 
           <span>{t.progress}%</span>
         </div>
       </td>
-      <td>
-        <TrophyCounts earned={earned} defined={defined} size="sm" />
-      </td>
+      <td>{t.counts}</td>
       {showAccount ? <td className="nowrap">{t.account}</td> : null}
-      <td className="num muted small">{t.last_updated ? fmtDate(t.last_updated, false) : "—"}</td>
+      <td className="num muted small">{t.last ? fmtDate(t.last, false) : "—"}</td>
     </tr>
   );
+}
+
+/** Avatar da conta; sem imagem (ou se ela falhar, mesmo antes da hidratação) vira um círculo vazio. */
+function Avatar({ src }: { src: string | null }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    const img = ref.current;
+    if (img?.complete && img.naturalWidth === 0) setBroken(true);
+  }, [src]);
+  if (!src || broken) return <span className="trophy-account__avatar" />;
+  return <img ref={ref} className="trophy-account__avatar" src={src} alt="" onError={() => setBroken(true)} />;
 }

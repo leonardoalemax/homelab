@@ -118,6 +118,31 @@ export type TrophyTitle = {
 
 export type Trophies = { accounts: TrophyAccount[]; titles: TrophyTitle[] };
 
+/** Resumo de conquistas de uma conta Steam (GET /api/achievements). */
+export type AchievementAccount = {
+  account: string;
+  steam_id: string;
+  avatar_url: string | null;
+  steam_level: number;
+  achievements: number;
+  perfect_games: number;
+  games: number;
+  synced_at: string;
+};
+
+export type AchievementTitle = {
+  account: string;
+  app_id: number;
+  name: string;
+  icon_url: string | null;
+  achieved: number;
+  total: number;
+  playtime_minutes: number;
+  last_unlocked: string | null;
+};
+
+export type Achievements = { accounts: AchievementAccount[]; titles: AchievementTitle[] };
+
 export type Resource = "games" | "accounts" | "consoles" | "subscriptions";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {

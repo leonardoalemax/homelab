@@ -124,6 +124,14 @@ Filtro: `account`.
                        silver, bronze, games, synced_at, avatar_url}], titles: [{account, name, icon_url,
                        platforms, progress, defined_*/earned_* (platinum, gold, silver, bronze),
                        last_updated, np_communication_id}]}, jogos mais recentes primeiro
+    POST /api/sync/achievements   conquistas da Steam de cada conta em STEAM_IDS (mesma STEAM_API_KEY da
+                       importação): nível Steam e, por jogo já jogado que tem conquistas, desbloqueadas/total
+                       e a data da última. Uma chamada à Steam por jogo (8 em paralelo). Responde
+                       {accounts: [{account, games, achievements}], errors: [...]}; 409 se já houver um sync
+                       rodando; 502 se nenhuma conta deu certo. O perfil precisa de "Detalhes de jogos" públicos
+    GET  /api/achievements[?account=nome]   {accounts: [{account, steam_id, avatar_url, steam_level,
+                       achievements, perfect_games, games, synced_at}], titles: [{account, app_id, name,
+                       icon_url, achieved, total, playtime_minutes, last_unlocked}]}, mais recentes primeiro
 
 ## Exemplos
 

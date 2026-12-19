@@ -152,3 +152,27 @@ CREATE TABLE IF NOT EXISTS psn_trophy_titles (
     PRIMARY KEY (account, np_communication_id)
 );
 CREATE INDEX IF NOT EXISTS psn_trophy_titles_updated_idx ON psn_trophy_titles (last_updated DESC);
+
+-- Conquistas da Steam (sync em POST /api/sync/achievements): resumo por conta
+-- e uma linha por jogo jogado que tem conquistas.
+CREATE TABLE IF NOT EXISTS steam_achievement_accounts (
+    account        TEXT PRIMARY KEY,        -- = accounts.name (nome do perfil Steam)
+    steam_id       TEXT NOT NULL,
+    avatar_url     TEXT,
+    steam_level    INT NOT NULL DEFAULT 0,
+    achievements   INT NOT NULL DEFAULT 0,  -- desbloqueadas, somando todos os jogos
+    perfect_games  INT NOT NULL DEFAULT 0,  -- jogos com 100%
+    synced_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS steam_achievement_titles (
+    account           TEXT NOT NULL,
+    app_id            INT NOT NULL,
+    name              TEXT NOT NULL,
+    icon_url          TEXT,
+    achieved          INT NOT NULL DEFAULT 0,
+    total             INT NOT NULL DEFAULT 0,
+    playtime_minutes  INT NOT NULL DEFAULT 0,
+    last_unlocked     TIMESTAMPTZ,
+    PRIMARY KEY (account, app_id)
+);
