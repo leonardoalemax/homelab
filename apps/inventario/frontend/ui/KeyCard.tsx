@@ -20,8 +20,9 @@ export type KeyCardProps = {
 };
 
 /**
- * Capa do jogo no formato de cartão de jogo: corpo de plástico com o canto
- * cortado, frisos no topo, faixa da plataforma e o rótulo com a arte.
+ * Capa do jogo no formato de cartão de jogo: corpo de plástico na cor da
+ * plataforma, com contorno escuro por fora, filete claro por dentro e o canto
+ * cortado; frisos no topo e o rótulo (faixa da plataforma + arte) rebaixado.
  * A largura vem do pai; a altura segue a proporção 5:7.
  */
 export function KeyCard({ title, cover, platform, compact, dimmed, missing, className = "" }: KeyCardProps) {
@@ -33,19 +34,21 @@ export function KeyCard({ title, cover, platform, compact, dimmed, missing, clas
   return (
     <div className={cls} style={style}>
       <div className="ui-keycard__case">
-        <span className="ui-keycard__grip" aria-hidden="true" />
-        <div className="ui-keycard__label">
-          {showImg ? <img src={cover!} alt={compact ? "" : title} loading="lazy" onError={() => setBroken(true)} /> : null}
-          {missing ? (
-            <span className="ui-keycard__missing" aria-hidden="true">
-              ?
-            </span>
-          ) : (
-            <>
-              <span className="ui-keycard__plat">{compact ? null : platform}</span>
-              {showImg ? null : <span className="ui-keycard__title">{compact ? null : title}</span>}
-            </>
-          )}
+        <div className="ui-keycard__shell">
+          <span className="ui-keycard__grip" aria-hidden="true" />
+          <div className="ui-keycard__label">
+            {showImg ? <img src={cover!} alt={compact ? "" : title} loading="lazy" onError={() => setBroken(true)} /> : null}
+            {missing ? (
+              <span className="ui-keycard__missing" aria-hidden="true">
+                ?
+              </span>
+            ) : (
+              <>
+                <span className="ui-keycard__plat">{compact ? null : platform}</span>
+                {showImg ? null : <span className="ui-keycard__title">{compact ? null : title}</span>}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
