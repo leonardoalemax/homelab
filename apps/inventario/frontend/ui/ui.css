@@ -41,9 +41,11 @@
 .ui-pill--bad { background: var(--bad-bg); color: var(--bad); }
 .ui-pill--accent { background: var(--accent); color: var(--on-accent); }
 .ui-plat { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.3; padding: 3px 10px; border-radius: 999px; color: #fff; white-space: nowrap; }
-.ui-plat--ps { background: var(--ps); }
-.ui-plat--nin { background: var(--nin); }
-.ui-plat--pc { background: var(--pc); }
+.ui-plat--ps4 { background: var(--plat-ps4); }
+.ui-plat--ps5 { background: var(--plat-ps5); }
+.ui-plat--sw1 { background: var(--plat-sw1); }
+.ui-plat--sw2 { background: var(--plat-sw2); }
+.ui-plat--pc { background: var(--plat-pc); }
 
 /* cartões */
 .ui-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); min-width: 0; }
@@ -122,7 +124,8 @@
 /* cartão de jogo (game key card)
  * case  = contorno externo (cor da plataforma escurecida), recortado no canto
  * shell = o plástico: cor da plataforma com volume e um filete claro por dentro
- * label = rótulo rebaixado no plástico (faixa da plataforma + arte) */
+ * plat  = nome da plataforma gravado em baixo relevo no topo do plástico
+ * label = rótulo rebaixado no plástico, só com a arte */
 .ui-keycard {
   --kc-rim: max(1px, 0.7cqw);
   --kc-line: max(0.5px, 0.45cqw);
@@ -131,13 +134,13 @@
   filter: drop-shadow(0 3px 8px rgb(15 20 30 / 0.22));
 }
 .ui-keycard__case {
-  position: relative; aspect-ratio: 5 / 7; border-radius: 8cqw; background: var(--kc-edge);
-  clip-path: polygon(0 0, 88% 0, 100% 5%, 100% 100%, 0 100%);
+  position: relative; aspect-ratio: 100 / 146; border-radius: 8cqw; background: var(--kc-edge);
+  clip-path: polygon(0 0, 88% 0, 100% 4.8%, 100% 100%, 0 100%);
 }
 .ui-keycard__shell {
   position: absolute; inset: var(--kc-rim); display: flex; flex-direction: column;
-  padding: 12.5cqw 4.5cqw 4.5cqw; border-radius: calc(8cqw - var(--kc-rim));
-  clip-path: polygon(0 0, 87.8% 0, 100% 4.9%, 100% 100%, 0 100%);
+  padding: 8.5cqw 4.5cqw 4.5cqw; border-radius: calc(8cqw - var(--kc-rim));
+  clip-path: polygon(0 0, 87.8% 0, 100% 4.7%, 100% 100%, 0 100%);
   background: linear-gradient(155deg,
     color-mix(in srgb, var(--kc-plat) 72%, #fff) 0%,
     var(--kc-plat) 34%,
@@ -161,7 +164,7 @@
 }
 .ui-keycard__label {
   position: relative; flex: 1; overflow: hidden; border-radius: 4.5cqw; background: var(--kc-art);
-  display: flex; flex-direction: column; justify-content: space-between;
+  display: flex; flex-direction: column; justify-content: flex-end;
   /* borda do rebaixo: sombra escura em cima, brilho embaixo */
   box-shadow: 0 calc(-1 * var(--kc-line)) 0 rgb(0 0 0 / 0.2), 0 var(--kc-line) 0 rgb(255 255 255 / 0.28);
 }
@@ -173,20 +176,19 @@
     inset 0 -0.4cqw 0.6cqw rgb(255 255 255 / 0.14);
 }
 .ui-keycard__label img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ui-keycard__plat { position: relative; z-index: 1; min-height: 4cqw; padding: 2.2cqw 4.5cqw; background: var(--kc-plat); color: #fff; font-weight: 700; font-size: 7.5cqw; line-height: 1.1; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0.3cqw 0 rgb(0 0 0 / 0.14); }
+.ui-keycard__plat {
+  position: relative; display: block; height: 8.5cqw; margin: 0 1.5cqw 1.5cqw;
+  font-weight: 800; font-size: 7.5cqw; line-height: 8.5cqw; letter-spacing: 0.08em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* baixo relevo: letra mais escura que o plástico, brilho embaixo e sombra em cima */
+  color: color-mix(in srgb, var(--kc-plat) 55%, #000);
+  text-shadow: 0 0.45cqw 0 rgb(255 255 255 / 0.32), 0 -0.3cqw 0 rgb(0 0 0 / 0.25);
+}
 .ui-keycard__title { position: relative; z-index: 1; padding: 0 5cqw 5cqw; font-family: var(--font-display); font-weight: 900; font-size: 11.5cqw; line-height: 1.05; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.35); overflow-wrap: anywhere; }
 .ui-keycard--compact { --kc-rim: 1px; }
 .ui-keycard--compact .ui-keycard__shell { padding: 11cqw 6cqw 6cqw; }
-.ui-keycard--compact /* microtextura de plástico impresso (como a de uma mesa texturizada de impressora 3D):
- * ruído em relevo, misturado com soft-light para pegar a cor da plataforma */
-.ui-keycard__shell::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.6' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-size: 160px 160px;
-  mix-blend-mode: soft-light; opacity: 0.55;
-}
-.ui-keycard__grip { top: 3.5cqw; height: 4cqw; }
-.ui-keycard--compact .ui-keycard__plat { padding: 0; min-height: 8cqw; }
+.ui-keycard--compact .ui-keycard__plat { display: none; }
+.ui-keycard--compact .ui-keycard__grip { top: 3.5cqw; height: 4cqw; }
 .ui-keycard--dim { opacity: 0.5; }
 /* sem jogo ligado: plástico neutro e rótulo vazio tracejado */
 .ui-keycard--missing { --kc-plat: var(--case); --kc-edge: var(--line-strong); }

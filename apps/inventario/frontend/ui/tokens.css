@@ -37,6 +37,12 @@
   --ps: #2f6fed;
   --nin: #d42f3a;
   --pc: #3a4a63;
+  /* uma cor por plataforma (cartão de jogo, etiquetas, gráficos) */
+  --plat-ps4: #1f4fb8;
+  --plat-ps5: #2f6fed;
+  --plat-sw1: #e3262f;
+  --plat-sw2: #a3122a;
+  --plat-pc: #3a4a63;
 }
 
 [data-theme="dark"] {
@@ -72,6 +78,11 @@
   --ps: #4a82f5;
   --nin: #e5484f;
   --pc: #5b6b85;
+  --plat-ps4: #3a66cc;
+  --plat-ps5: #4a82f5;
+  --plat-sw1: #e8414a;
+  --plat-sw2: #b82a40;
+  --plat-pc: #5b6b85;
 }
 
 :root {
