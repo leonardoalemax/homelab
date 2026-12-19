@@ -172,7 +172,8 @@
     const acc = account();
     if (!source.prune || !acc || !st.purchased || !st.existing) return [];
     return [...st.existing.values()]
-      .filter((g) => (g.accounts || []).includes(acc) && !st.purchased.has(inventarioNorm(g.title)))
+      // cópias do Game Pass são da assinatura (a API cuida delas), não compras
+      .filter((g) => (g.accounts || []).includes(acc) && g.modality !== "Game Pass" && !st.purchased.has(inventarioNorm(g.title)))
       .sort((a, b) => a.title.localeCompare(b.title));
   }
   async function prune() {

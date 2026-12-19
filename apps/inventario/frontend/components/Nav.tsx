@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/backlog", label: "Backlog" },
   { href: "/jogos", label: "Coleção" },
   { href: "/trofeus", label: "Troféus" },
+  { href: "/gamepass", label: "Game Pass" },
   { href: "/contas", label: "Contas" },
   { href: "/consoles", label: "Consoles" },
   { href: "/assinaturas", label: "Assinaturas" },

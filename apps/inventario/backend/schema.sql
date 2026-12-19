@@ -154,15 +154,37 @@ ALTER TABLE games DROP COLUMN IF EXISTS release_date;
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);
 
+-- Catálogo do Game Pass (sync em POST /api/sync/gamepass, listas públicas da
+-- Microsoft). Uma linha por produto da Microsoft Store; o que sai do catálogo
+-- ganha removed_at e some da lista. leaving_at só vem para os jogos da lista
+-- "Saindo em breve" (nos outros a data do catálogo é contrato, não saída: TBD).
+CREATE TABLE IF NOT EXISTS gamepass_games (
+    product_id     TEXT PRIMARY KEY,
+    name           TEXT NOT NULL,
+    cover_url      TEXT,
+    store_url      TEXT NOT NULL DEFAULT '',
+    pc             BOOLEAN NOT NULL DEFAULT FALSE,  -- no PC Game Pass
+    console        BOOLEAN NOT NULL DEFAULT FALSE,  -- no Game Pass de console
+    leaving_at     DATE,
+    game_id        BIGINT REFERENCES games(id) ON DELETE SET NULL,  -- cópia na biblioteca
+    first_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    seen_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    removed_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS gamepass_games_game_idx ON gamepass_games (game_id);
+
 -- games_view: o jogo com os dados do IGDB ligado; é o que a API lê. Ela é
 -- apagada no começo deste arquivo e recriada aqui, porque "g.*" muda quando
--- games ganha ou perde colunas.
+-- games ganha ou perde colunas. gamepass_leaving_at: data de saída do Game
+-- Pass, só nas cópias de assinatura (Game Pass) ainda no catálogo.
 CREATE VIEW games_view AS
 SELECT g.*,
        nullif(t.name, '') AS igdb_name,
        t.url              AS igdb_url,
        t.cover_url        AS igdb_cover_url,
-       t.release_date     AS release_date
+       t.release_date     AS release_date,
+       (SELECT min(gp.leaving_at) FROM gamepass_games gp
+         WHERE gp.game_id = g.id AND gp.removed_at IS NULL AND g.modality = 'Game Pass') AS gamepass_leaving_at
 FROM games g
 LEFT JOIN titles t ON t.id = g.title_id;
 

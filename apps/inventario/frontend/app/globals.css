@@ -304,3 +304,8 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .title-facts dd { margin: 0; }
 .section-title { font-size: 17px; margin: 28px 0 12px; }
 @media (max-width: 640px) { .title-hero { flex-direction: column; } }
+
+/* Game Pass */
+.gamepass-sub { margin-bottom: 20px; }
+.gamepass-sub p { margin: 0; }
+.gamepass-sub p + p { margin-top: 6px; }

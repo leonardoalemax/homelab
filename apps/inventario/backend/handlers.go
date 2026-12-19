@@ -27,6 +27,7 @@ type server struct {
 	steamSync syncJob
 	igdb      igdbShared
 	linker    trophyLinker // ligação de troféus/conquistas aos títulos
+	gamepass  gamePassJob  // catálogo do Game Pass
 }
 
 func (s *server) routes() http.Handler {
@@ -57,6 +58,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sync/title-links", s.titleLinkStatus)
 	mux.HandleFunc("POST /api/sync/title-links", s.startTitleLinks)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)
+	mux.HandleFunc("GET /api/gamepass", s.gamePassList)
+	mux.HandleFunc("GET /api/sync/gamepass", s.gamePassStatus)
+	mux.HandleFunc("POST /api/sync/gamepass", s.startGamePass)
 	resource[Game](mux, s, "games")
 	resource[Account](mux, s, "accounts")
 	resource[Console](mux, s, "consoles")

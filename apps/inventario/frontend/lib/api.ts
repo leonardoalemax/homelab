@@ -18,6 +18,8 @@ export type Game = {
   igdb_url: string | null;
   igdb_cover_url: string | null;
   release_date: string | null;
+  /** data de saída do Game Pass (só cópias "Game Pass" que estão saindo) */
+  gamepass_leaving_at: string | null;
   accounts: string[];
   notes: string;
   updated_at: string;
@@ -260,3 +262,47 @@ export const fmtMoney = (v: number | null) =>
 
 export const daysUntil = (iso: string | null) =>
   iso ? Math.floor((new Date(iso).getTime() - Date.now()) / 86_400_000) : null;
+
+/** Jogo do catálogo do Game Pass (GET /api/gamepass). */
+export type GamePassGame = {
+  product_id: string;
+  name: string;
+  cover_url: string | null;
+  store_url: string;
+  pc: boolean;
+  console: boolean;
+  /** só para a lista "Saindo em breve"; null = TBD */
+  leaving_at: string | null;
+  /** cópia na coleção (mesmo título na Microsoft Store) */
+  game_id: number | null;
+  first_seen_at: string;
+};
+
+export type GamePassCatalog = {
+  games: GamePassGame[];
+  subscription: Subscription | null;
+  synced_at: string | null;
+};
+
+export type GamePassSync = {
+  running: boolean;
+  started_at: string | null;
+  finished_at: string | null;
+  games: number;
+  leaving: number;
+  library: { account: string; plan: string; added: string[]; removed: string[] } | null;
+  error?: string;
+};
+
+/** Data só do dia (colunas DATE vêm como meia-noite UTC). */
+export const fmtDay = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—";
+
+/** Texto "minificado" das buscas (igual ao searchKey da API): sem acento, minúsculo, especiais viram espaço. */
+export const searchKey = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();

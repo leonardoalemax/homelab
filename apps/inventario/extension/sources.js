@@ -191,10 +191,12 @@ window.INVENTARIO_SOURCES = [
       st.xbox = snap;
       return [];
     },
-    // Depois da biblioteca: conquistas (em lotes) e Game Pass.
+    // Depois da biblioteca: conquistas (em lotes) e Game Pass. Nas duas
+    // páginas, no fim, a API atualiza o catálogo do Game Pass (e, com a
+    // assinatura ativa, põe os jogos do plano na biblioteca como "Game Pass").
     async afterSync(st, account, bg) {
       const snap = st.xbox;
-      if (!snap || xboxLibraryPage()) return [];
+      if (!snap || xboxLibraryPage()) return [await gamePassSync(bg)];
       const started = new Date().toISOString();
       const rows = snap.progress.rows.filter((r) => r.achievementsTotal > 0 || r.gamerscoreTotal > 0);
       const titles = rows.map((r, rank) => ({
@@ -233,6 +235,7 @@ window.INVENTARIO_SOURCES = [
         });
         notes.push(`${XBOX_PASS_NAMES[plan]}: ${e.autoRenew ? "renova" : "vence"} em ${e.endDate ? new Date(e.endDate).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "?"}.`);
       }
+      notes.push(await gamePassSync(bg));
       return notes;
     },
   },
@@ -286,6 +289,16 @@ window.INVENTARIO_SOURCES = [
 ];
 
 const xboxLibraryPage = () => location.pathname.startsWith("/library");
+
+// dispara o sync do catálogo do Game Pass na API (roda em segundo plano lá)
+async function gamePassSync(bg) {
+  try {
+    await bg("gamepass");
+    return "Catálogo do Game Pass sendo atualizado no inventário (os jogos do plano entram na biblioteca como “Game Pass”).";
+  } catch (e) {
+    return /rodando/.test(e.message) ? "O catálogo do Game Pass já está sendo atualizado." : `Game Pass: ${e.message}`;
+  }
+}
 
 // Game Pass por productId
 const XBOX_PASS_PLANS = { CFQ7TTC0KGQ8: "PC", CFQ7TTC0KHS0: "Ultimate", CFQ7TTC0K5DJ: "Essential", CFQ7TTC0P85B: "Premium" };

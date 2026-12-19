@@ -170,6 +170,18 @@ Filtro: `account`.
                        achievements, perfect_games, games, synced_at}], titles: [{account, title_id, name,
                        icon_url, platforms, achieved, total, gamerscore, gamerscore_total, progress,
                        last_played, recent_rank}]}, mais recentes primeiro
+    GET  /api/gamepass  catálogo do Game Pass no Brasil: {games: [{product_id, name, cover_url, store_url, pc,
+                       console, leaving_at, game_id, first_seen_at, seen_at}], subscription, synced_at}.
+                       Saindo primeiro. leaving_at só nos jogos da lista "Saindo em breve" (null = TBD);
+                       game_id = cópia na coleção (mesmo título na Microsoft Store)
+    POST /api/sync/gamepass   atualiza o catálogo em segundo plano (202; 409 se já roda; GET = resultado:
+                       {running, games, leaving, library: {account, plan, added, removed}}). Lê as listas
+                       públicas da Microsoft (PC, console, saindo em breve) e o catálogo da loja. Com uma
+                       assinatura "Xbox Game Pass" ativa em subscriptions, os jogos do plano (PC → PC;
+                       Ultimate/Premium → PC e console; Essential → nenhum) entram na conta da assinatura,
+                       loja Microsoft Store, modalidade "Game Pass"; cópias "Game Pass" fora do plano/catálogo
+                       saem (como em /import/library/remove). A extensão dispara este sync ao sincronizar o Xbox.
+                       games.gamepass_leaving_at traz a data de saída nas cópias "Game Pass"
 
 ## Exemplos
 

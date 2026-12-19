@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { api, fmtHours, patch, type Account, type Game, type Meta } from "@/lib/api";
+import { api, fmtDay, fmtHours, patch, type Account, type Game, type Meta } from "@/lib/api";
 import { useFetch } from "@/lib/hooks";
 import { listHref, rememberGamesList, rememberListQuery } from "@/lib/listQuery";
 import { AccountAvatar } from "./AccountAvatar";
@@ -640,6 +640,7 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                               {m}
                             </Pill>
                           ))}
+                          {leavingPill(grp.items)}
                         </div>
                       </td>
                       <td>{platformBadges(a.platforms)}</td>
@@ -681,7 +682,10 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                               </div>
                             </td>
                             <td>
-                              <Pill tone={modalityTone(it.modality)}>{it.modality}</Pill>
+                              <div className="badges">
+                                <Pill tone={modalityTone(it.modality)}>{it.modality}</Pill>
+                                {leavingPill([it])}
+                              </div>
                             </td>
                             <td>{platformBadges(it.platforms)}</td>
                             <td className="num">{fmtHours(it.hours_to_beat)}</td>
@@ -719,6 +723,16 @@ const STATUS_TABS: { value: string; label: string; set: Partial<Record<"finished
 
 // ligado ao IGDB: página do jogo (todas as cópias e troféus); sem IGDB: formulário da cópia
 const gameHref = (g: Game) => (g.title_id != null ? `/jogo/${g.title_id}` : `/jogos/${g.id}`);
+
+/** "Sai 31/12": a cópia do Game Pass está na lista de saída do catálogo. */
+function leavingPill(items: Game[]) {
+  const d = items.map((i) => i.gamepass_leaving_at).find(Boolean);
+  return d ? (
+    <Pill tone="warn" title="Data de saída do Game Pass">
+      Sai {fmtDay(d)}
+    </Pill>
+  ) : null;
+}
 
 const modalityTone = (m: string) => (m === "Licença" ? "ok" : m === "Demo" ? "neutral" : m === "Free to play" ? "warn" : "info");
 

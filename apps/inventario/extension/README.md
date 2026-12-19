@@ -40,15 +40,21 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
   (com confirmação) chama `POST /api/import/library/remove`: o jogo perde a
   conta e, se ficar sem conta e sem nada marcado por você (terminado,
   abandonado, backlog, instalado, observação), é apagado. Leia as duas fontes
-  antes de remover; a janela avisa quando só uma foi lida.
+  antes de remover; a janela avisa quando só uma foi lida. Cópias com
+  modalidade "Game Pass" nunca entram nessa lista: quem cuida delas é o sync
+  do Game Pass.
+- **Game Pass:** ao sincronizar qualquer página do Xbox, a extensão pede à API
+  `POST /api/sync/gamepass`, que atualiza o catálogo (página **Game Pass** do
+  inventário, com a data de saída dos que estão saindo; os outros ficam TBD)
+  e, com a assinatura ativa, põe os jogos do plano na coleção como "Game Pass".
 - **Xbox, conquistas:** abra o seu perfil em <https://play.xbox.com> (avatar →
   Perfil, ou `play.xbox.com/user/<gamertag>`). A janela espera a lista de
   conquistas carregar (rola a página sozinha se precisar). **Sincronizar** manda
   as conquistas e o gamerscore para `POST /api/import/xbox-achievements` (lotes
   de 100; aparecem em /trofeus, aba Xbox) e o Game Pass ativo para
   **Assinaturas** (serviço "Xbox Game Pass", plano PC/Ultimate/Essential, com
-  validade e renovação automática). Daqui não sai nenhum jogo para a biblioteca:
-  ter jogado não é ter comprado.
+  validade e renovação automática). Daqui não sai nenhum jogo comprado para a
+  biblioteca: ter jogado não é ter comprado (os do Game Pass vêm do catálogo).
 
 Na janela:
 

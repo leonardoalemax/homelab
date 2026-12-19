@@ -196,33 +196,42 @@ func (s *server) removeLibraryGames(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		for _, t := range body.Titles {
-			g, ok := idx[normTitle(t)]
-			if !ok || !contains(g.Accounts, body.Account) {
-				res.NotFound = append(res.NotFound, t)
-				continue
-			}
-			rest := []string{}
-			for _, a := range g.Accounts {
-				if a != body.Account {
-					rest = append(rest, a)
-				}
-			}
-			if len(rest) == 0 && !keepsUserData(g) {
-				if _, err := tx.Exec(ctx, `DELETE FROM games WHERE id = $1`, g.ID); err != nil {
-					return fmt.Errorf("%s: %w", g.Title, err)
-				}
-				res.Deleted = append(res.Deleted, g.Title)
-				continue
-			}
-			if _, err := tx.Exec(ctx, `UPDATE games SET accounts = $2, updated_at = now() WHERE id = $1`, g.ID, rest); err != nil {
-				return fmt.Errorf("%s: %w", g.Title, err)
-			}
-			res.Unlinked = append(res.Unlinked, g.Title)
-		}
-		return nil
+		return pruneLibrary(ctx, tx, idx, body.Account, body.Titles, &res)
 	})
 	reply(w, res, err)
+}
+
+// pruneLibrary tira a conta dos jogos (por título normalizado no índice da
+// loja); o que fica sem conta e sem dados seus é apagado.
+func pruneLibrary(ctx context.Context, tx pgx.Tx, idx libraryIndex, account string, titles []string, res *pruneResult) error {
+	for _, t := range titles {
+		g, ok := idx[normTitle(t)]
+		if !ok || !contains(g.Accounts, account) {
+			res.NotFound = append(res.NotFound, t)
+			continue
+		}
+		rest := []string{}
+		for _, a := range g.Accounts {
+			if a != account {
+				rest = append(rest, a)
+			}
+		}
+		if len(rest) == 0 && !keepsUserData(g) {
+			if _, err := tx.Exec(ctx, `DELETE FROM games WHERE id = $1`, g.ID); err != nil {
+				return fmt.Errorf("%s: %w", g.Title, err)
+			}
+			res.Deleted = append(res.Deleted, g.Title)
+			delete(idx, normTitle(t))
+			continue
+		}
+		if _, err := tx.Exec(ctx, `UPDATE games SET accounts = $2, updated_at = now() WHERE id = $1`, g.ID, rest); err != nil {
+			return fmt.Errorf("%s: %w", g.Title, err)
+		}
+		g.Accounts = rest
+		idx[normTitle(t)] = g
+		res.Unlinked = append(res.Unlinked, g.Title)
+	}
+	return nil
 }
 
 func contains(list []string, v string) bool {

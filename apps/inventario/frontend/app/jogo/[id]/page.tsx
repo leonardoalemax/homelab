@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AccountAvatar } from "@/components/AccountAvatar";
 import { TitleRow, toView, type Source, type TitleView } from "@/components/TrophyRows";
-import { api, fmtHours, patch, type Account, type Game, type TitleDetail, type TrophyLink } from "@/lib/api";
+import { api, fmtDay, fmtHours, patch, type Account, type Game, type TitleDetail, type TrophyLink } from "@/lib/api";
 import { useFetch } from "@/lib/hooks";
 import { Button, ButtonLink, Card, KeyCard, PageHeader, Pill, PlatformBadge, SearchField, StatusToggles, type StatusField } from "@/ui";
 
@@ -125,7 +125,10 @@ export default function TitlePage() {
                     </div>
                   </td>
                   <td>
-                    <Pill tone="neutral">{g.modality}</Pill>
+                    <div className="badges">
+                      <Pill tone="neutral">{g.modality}</Pill>
+                      {g.gamepass_leaving_at ? <Pill tone="warn">Sai do Game Pass {fmtDay(g.gamepass_leaving_at)}</Pill> : null}
+                    </div>
                   </td>
                   <td>
                     <div className="badges">

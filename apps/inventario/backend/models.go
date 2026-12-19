@@ -155,10 +155,13 @@ type Game struct {
 	IgdbURL      *string    `json:"igdb_url" db:"igdb_url"`
 	IgdbCoverURL *string    `json:"igdb_cover_url" db:"igdb_cover_url"`
 	ReleaseDate  *time.Time `json:"release_date" db:"release_date"`
-	Accounts     []string   `json:"accounts" db:"accounts"`
-	Notes        string     `json:"notes" db:"notes"`
-	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
+	// GamePassLeavingAt: data de saída do Game Pass (só leitura; só nas cópias
+	// "Game Pass" que estão na lista "Saindo em breve").
+	GamePassLeavingAt *time.Time `json:"gamepass_leaving_at" db:"gamepass_leaving_at"`
+	Accounts          []string   `json:"accounts" db:"accounts"`
+	Notes             string     `json:"notes" db:"notes"`
+	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
