@@ -172,8 +172,11 @@ func (Game) cols() []string {
 func (g *Game) vals() []any {
 	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes}
 }
-func (Game) keyCols() []string { return []string{"title", "store"} }
-func (g *Game) keyVals() []any { return []any{g.Title, g.Store} }
+
+// Chave: título + loja + assinatura ou não. Um jogo comprado que também está
+// no Game Pass tem duas cópias na mesma loja: "Licença" e "Game Pass".
+func (Game) keyCols() []string { return []string{"title", "store", "(modality = 'Game Pass')"} }
+func (g *Game) keyVals() []any { return []any{g.Title, g.Store, g.Modality == "Game Pass"} }
 func (g *Game) normalize() {
 	g.Title = strings.TrimSpace(g.Title)
 	g.Store = strings.TrimSpace(g.Store)

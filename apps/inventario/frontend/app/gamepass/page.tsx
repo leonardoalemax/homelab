@@ -27,13 +27,13 @@ export default function GamePassPage() {
   const byPlatform = games.filter((g) => (platform === "pc" ? g.pc : platform === "console" ? g.console : true));
   const counts = {
     leaving: byPlatform.filter((g) => g.leaving_at).length,
-    owned: byPlatform.filter((g) => g.game_id != null).length,
+    owned: byPlatform.filter((g) => g.game_id != null || g.owned_id != null).length,
     new: byPlatform.filter((g) => isNew(g, firstSync)).length,
   };
   const term = searchKey(q);
   const list = byPlatform.filter(
     (g) =>
-      (show === "leaving" ? g.leaving_at : show === "owned" ? g.game_id != null : show === "new" ? isNew(g, firstSync) : true) &&
+      (show === "leaving" ? g.leaving_at : show === "owned" ? g.game_id != null || g.owned_id != null : show === "new" ? isNew(g, firstSync) : true) &&
       (!term || searchKey(g.name).includes(term)),
   );
   const sub = cat.data?.subscription;
@@ -156,7 +156,17 @@ function Row({ g, fresh }: { g: GamePassGame; fresh: boolean }) {
           {g.console ? <PlatformBadge platform="Xbox Series X|S" /> : null}
         </div>
       </td>
-      <td>{g.game_id != null ? <Link href={`/jogos/${g.game_id}`}>Na coleção</Link> : <span className="muted">—</span>}</td>
+      <td>
+        <div className="badges">
+          {g.game_id != null ? <Link href={`/jogos/${g.game_id}`}>Na coleção</Link> : null}
+          {g.owned_id != null ? (
+            <Link href={`/jogos/${g.owned_id}`} title="Você também tem uma cópia comprada (Licença)">
+              <Pill tone="ok">Comprado</Pill>
+            </Link>
+          ) : null}
+          {g.game_id == null && g.owned_id == null ? <span className="muted">—</span> : null}
+        </div>
+      </td>
       <td className="num">
         {g.leaving_at ? (
           <Pill tone={days != null && days <= 7 ? "bad" : "warn"} title={days != null && days >= 0 ? `em ${days + 1} dias` : undefined}>

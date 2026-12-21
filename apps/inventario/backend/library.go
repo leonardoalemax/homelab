@@ -36,8 +36,11 @@ type libraryResult struct {
 // acento, ™ e pontuação.
 type libraryIndex map[string]Game
 
-func loadLibraryIndex(ctx context.Context, q querier, store string) (libraryIndex, error) {
-	rows, err := q.Query(ctx, `SELECT * FROM games_view WHERE store = $1`, store)
+// As cópias do Game Pass (assinatura) e as outras (compradas, grátis, demo)
+// são índices separados: um jogo comprado que também está no Game Pass tem
+// duas cópias, uma "Licença" e uma "Game Pass", e um sync não mexe na do outro.
+func loadLibraryIndex(ctx context.Context, q querier, store string, gamePass bool) (libraryIndex, error) {
+	rows, err := q.Query(ctx, `SELECT * FROM games_view WHERE store = $1 AND (modality = $2) = $3`, store, gamePassModality, gamePass)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +64,8 @@ func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, 
 	fields := map[string]any{"store": store}
 
 	if existing, ok := idx[normTitle(title)]; ok {
-		fields["title"] = existing.Title // mantém a grafia já cadastrada
+		fields["title"] = existing.Title       // mantém a grafia já cadastrada
+		fields["modality"] = existing.Modality // faz parte da chave (assinatura ou não)
 		fields["accounts"] = cleanList(append(existing.Accounts, account))
 		fields["platforms"] = cleanList(append(existing.Platforms, platforms...))
 		if existing.CoverURL == nil && g.CoverURL != "" {
@@ -135,7 +139,7 @@ func (s *server) importLibraryTx(ctx context.Context, store, account, accountPla
 		if _, _, err := upsert[Account](ctx, tx, raw); err != nil {
 			return fmt.Errorf("conta %s: %w", account, err)
 		}
-		idx, err := loadLibraryIndex(ctx, tx, store)
+		idx, err := loadLibraryIndex(ctx, tx, store, false)
 		if err != nil {
 			return err
 		}
@@ -192,7 +196,7 @@ func (s *server) removeLibraryGames(w http.ResponseWriter, r *http.Request) {
 	res := pruneResult{Account: body.Account, Store: body.Store, Unlinked: []string{}, Deleted: []string{}, NotFound: []string{}}
 	ctx := r.Context()
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		idx, err := loadLibraryIndex(ctx, tx, body.Store)
+		idx, err := loadLibraryIndex(ctx, tx, body.Store, false)
 		if err != nil {
 			return err
 		}

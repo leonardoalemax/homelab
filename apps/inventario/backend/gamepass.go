@@ -52,7 +52,8 @@ type gamePassGame struct {
 	PC          bool       `json:"pc" db:"pc"`
 	Console     bool       `json:"console" db:"console"`
 	LeavingAt   *time.Time `json:"leaving_at" db:"leaving_at"`
-	GameID      *int64     `json:"game_id" db:"game_id"`
+	GameID      *int64     `json:"game_id" db:"game_id"`   // cópia "Game Pass" na coleção
+	OwnedID     *int64     `json:"owned_id" db:"owned_id"` // cópia comprada (Licença, grátis…), se houver
 	FirstSeenAt time.Time  `json:"first_seen_at" db:"first_seen_at"`
 	SeenAt      time.Time  `json:"seen_at" db:"seen_at"`
 	RemovedAt   *time.Time `json:"removed_at" db:"removed_at"`
@@ -248,8 +249,12 @@ func (s *server) syncGamePass(ctx context.Context) (gamePassStatus, error) {
 		if err := s.gamePassLibrary(ctx, tx, &st); err != nil {
 			return err
 		}
-		// liga o catálogo às cópias da biblioteca (qualquer modalidade)
-		idx, err := loadLibraryIndex(ctx, tx, gamePassStore)
+		// liga o catálogo às cópias da coleção: a do Game Pass e a comprada
+		gpIdx, err := loadLibraryIndex(ctx, tx, gamePassStore, true)
+		if err != nil {
+			return err
+		}
+		ownIdx, err := loadLibraryIndex(ctx, tx, gamePassStore, false)
 		if err != nil {
 			return err
 		}
@@ -257,22 +262,26 @@ func (s *server) syncGamePass(ctx context.Context) (gamePassStatus, error) {
 		if err != nil {
 			return err
 		}
-		links := map[string]*int64{}
+		type link struct{ gp, own *int64 }
+		links := map[string]link{}
 		for rows.Next() {
 			var id, name string
 			if err := rows.Scan(&id, &name); err != nil {
 				return err
 			}
-			if g, ok := idx[normTitle(name)]; ok {
-				gid := g.ID
-				links[id] = &gid
-			} else {
-				links[id] = nil
+			var l link
+			if g, ok := gpIdx[normTitle(name)]; ok {
+				l.gp = &g.ID
 			}
+			if g, ok := ownIdx[normTitle(name)]; ok {
+				l.own = &g.ID
+			}
+			links[id] = l
 		}
 		rows.Close()
-		for id, gid := range links {
-			if _, err := tx.Exec(ctx, `UPDATE gamepass_games SET game_id = $2 WHERE product_id = $1 AND game_id IS DISTINCT FROM $2`, id, gid); err != nil {
+		for id, l := range links {
+			if _, err := tx.Exec(ctx, `UPDATE gamepass_games SET game_id = $2, owned_id = $3 WHERE product_id = $1
+				AND (game_id IS DISTINCT FROM $2 OR owned_id IS DISTINCT FROM $3)`, id, l.gp, l.own); err != nil {
 				return err
 			}
 		}
@@ -292,7 +301,7 @@ func (s *server) gamePassLibrary(ctx context.Context, tx pgx.Tx, st *gamePassSta
 	if sub != nil {
 		wantPC, wantConsole = gamePassPlan(sub.Plan)
 	}
-	idx, err := loadLibraryIndex(ctx, tx, gamePassStore)
+	idx, err := loadLibraryIndex(ctx, tx, gamePassStore, true)
 	if err != nil {
 		return err
 	}

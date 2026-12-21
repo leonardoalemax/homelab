@@ -74,6 +74,9 @@ CREATE TABLE IF NOT EXISTS games (
 );
 
 -- adicionadas depois da primeira versão (o schema roda a cada subida)
+-- a mesma loja pode ter o jogo duas vezes: comprado e no Game Pass (assinatura)
+ALTER TABLE games DROP CONSTRAINT IF EXISTS games_title_store_key;
+CREATE UNIQUE INDEX IF NOT EXISTS games_title_store_sub_key ON games (title, store, (modality = 'Game Pass'));
 ALTER TABLE games ADD COLUMN IF NOT EXISTS abandoned BOOLEAN NOT NULL DEFAULT FALSE;
 -- backlog: os jogos que você pretende jogar. Substituiu "hidden" (escondido):
 -- quem não estava escondido entra no backlog, uma vez só.
@@ -166,11 +169,12 @@ CREATE TABLE IF NOT EXISTS gamepass_games (
     pc             BOOLEAN NOT NULL DEFAULT FALSE,  -- no PC Game Pass
     console        BOOLEAN NOT NULL DEFAULT FALSE,  -- no Game Pass de console
     leaving_at     DATE,
-    game_id        BIGINT REFERENCES games(id) ON DELETE SET NULL,  -- cópia na biblioteca
+    game_id        BIGINT REFERENCES games(id) ON DELETE SET NULL,  -- cópia "Game Pass" na coleção
     first_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     seen_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     removed_at     TIMESTAMPTZ
 );
+ALTER TABLE gamepass_games ADD COLUMN IF NOT EXISTS owned_id BIGINT REFERENCES games(id) ON DELETE SET NULL;  -- cópia comprada
 CREATE INDEX IF NOT EXISTS gamepass_games_game_idx ON gamepass_games (game_id);
 
 -- games_view: o jogo com os dados do IGDB ligado; é o que a API lê. Ela é

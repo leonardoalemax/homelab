@@ -273,8 +273,10 @@ export type GamePassGame = {
   console: boolean;
   /** só para a lista "Saindo em breve"; null = TBD */
   leaving_at: string | null;
-  /** cópia na coleção (mesmo título na Microsoft Store) */
+  /** cópia "Game Pass" na coleção */
   game_id: number | null;
+  /** cópia comprada (Licença…) do mesmo jogo, se houver */
+  owned_id: number | null;
   first_seen_at: string;
 };
 

@@ -182,7 +182,7 @@ func (s *server) importSteam(w http.ResponseWriter, r *http.Request) {
 			if _, _, err := upsert[Account](r.Context(), tx, acc); err != nil {
 				return fmt.Errorf("conta %s: %w", f.player.Name, err)
 			}
-			idx, err := loadLibraryIndex(r.Context(), tx, steamStore)
+			idx, err := loadLibraryIndex(r.Context(), tx, steamStore, false)
 			if err != nil {
 				return err
 			}

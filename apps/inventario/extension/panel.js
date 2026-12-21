@@ -142,7 +142,7 @@
       st.warning = "";
       st.games = await source.collect(st, fetchAll, snapshot, request);
       const existing = await bg("games", { store: source.store });
-      st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
+      st.existing = new Map(existing.filter((g) => g.modality !== "Game Pass").map((g) => [inventarioNorm(g.title), g])); // cópias de assinatura não contam
       st.checked = new Set(st.games.filter((g) => !g.skip).map((g) => g.title));
       if (source.prune) await loadPurchased();
     } catch (e) {
@@ -191,7 +191,7 @@
       const r = await bg("prune", { payload: { store: source.store, account: acc, titles } });
       st.pruneResult = r;
       const existing = await bg("games", { store: source.store });
-      st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
+      st.existing = new Map(existing.filter((g) => g.modality !== "Game Pass").map((g) => [inventarioNorm(g.title), g])); // cópias de assinatura não contam
     } catch (e) {
       st.error = e.message;
     }
@@ -255,7 +255,7 @@
       selectedAccount = acc;
       if (isNew) st.accounts = (await bg("accounts")).filter((a) => !a.platform || a.platform === source.accountPlatform);
       const existing = await bg("games", { store: source.store });
-      st.existing = new Map(existing.map((g) => [inventarioNorm(g.title), g]));
+      st.existing = new Map(existing.filter((g) => g.modality !== "Game Pass").map((g) => [inventarioNorm(g.title), g])); // cópias de assinatura não contam
     } catch (e) {
       st.error = e.message;
     }
