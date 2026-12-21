@@ -90,6 +90,19 @@ BEGIN
     END IF;
 END $$;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS backlog   BOOLEAN NOT NULL DEFAULT FALSE;
+-- auto_sync: a cópia veio de um sync (extensão, Steam, Game Pass) e os syncs
+-- podem atualizá-la e removê-la. Falso = cadastrada à mão: só você mexe nela.
+-- Na primeira vez, as cópias digitais das lojas que têm sync viram automáticas
+-- e o resto (mídia física, outras lojas) fica manual.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema() AND table_name = 'games' AND column_name = 'auto_sync') THEN
+        ALTER TABLE games ADD COLUMN auto_sync BOOLEAN NOT NULL DEFAULT FALSE;
+        UPDATE games SET auto_sync = TRUE
+        WHERE type = 'Digital' AND store IN ('PlayStation Store', 'Nintendo eShop', 'Microsoft Store', 'Xbox Store', 'Steam');
+    END IF;
+END $$;
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
@@ -166,6 +179,7 @@ UPDATE games x SET
     finished  = x.finished OR m.finished,
     abandoned = x.abandoned OR m.abandoned,
     backlog   = x.backlog OR m.backlog,
+    auto_sync = x.auto_sync AND m.auto_sync,
     notes     = concat_ws(E'\n', nullif(x.notes, ''), nullif(m.notes, '')),
     updated_at = now()
 FROM games m

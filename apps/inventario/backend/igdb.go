@@ -405,12 +405,13 @@ func (s *server) runTTBSync(retry bool) {
 }
 
 func (s *server) syncTTB(ctx context.Context, retry bool) error {
-	// Não demo, sem horas ou sem ligação com o IGDB. Os que o IGDB não tinha só
+	// Só cópias de sync automático (as manuais só você altera; ligue-as ao IGDB
+	// pela tela do jogo). Não demo, sem horas ou sem ligação com o IGDB. Os que o IGDB não tinha só
 	// voltam com retry ou se o jogo foi editado depois da última consulta (ex.:
 	// você corrigiu o igdb_id). Quem já tem horas só ganha a ligação.
 	rows, err := s.db.Query(ctx, `
 		SELECT id, title, igdb_id, hours_to_beat IS NOT NULL FROM games
-		WHERE (hours_to_beat IS NULL OR igdb_id IS NULL) AND modality <> 'Demo'
+		WHERE (hours_to_beat IS NULL OR igdb_id IS NULL) AND modality <> 'Demo' AND auto_sync
 		  AND (ttb_checked_at IS NULL OR updated_at > ttb_checked_at OR $1)
 		ORDER BY lower(title)`, retry)
 	if err != nil {

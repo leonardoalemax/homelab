@@ -336,13 +336,13 @@ func (s *server) gamePassLibrary(ctx context.Context, tx pgx.Tx, st *gamePassSta
 			if g.CoverURL != nil {
 				cover = *g.CoverURL
 			}
-			created, err := upsertLibraryGame(ctx, tx, idx, gamePassStore, sub.Account, libraryGame{
+			out, err := upsertLibraryGame(ctx, tx, idx, gamePassStore, sub.Account, libraryGame{
 				Title: title, Platforms: platforms, Modality: gamePassModality, CoverURL: cover,
 			})
 			if err != nil {
 				return fmt.Errorf("%s: %w", title, err)
 			}
-			if created {
+			if out == libraryCreated {
 				st.Library.Added = append(st.Library.Added, title)
 			}
 		}
@@ -350,7 +350,7 @@ func (s *server) gamePassLibrary(ctx context.Context, tx pgx.Tx, st *gamePassSta
 	// cópias de assinatura fora do plano/catálogo (ou de assinatura vencida)
 	byAccount := map[string][]string{}
 	for k, g := range idx {
-		if g.Modality != gamePassModality || keep[k] {
+		if g.Modality != gamePassModality || keep[k] || !g.AutoSync {
 			continue
 		}
 		for _, a := range g.Accounts {

@@ -38,12 +38,13 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | Campo           | Tipo       | Valores usados hoje |
 |-----------------|------------|---------------------|
 | `title`         | string*    | |
-| `store`         | string*    | `PlayStation Store`, `Nintendo eShop` |
+| `store`         | string*    | `PlayStation Store`, `Nintendo eShop`, `Xbox Store`, `Steam` |
 | `cover_url`     | string     | URL da capa |
 | `type`          | string     | `Digital` (padrão), `Físico` |
-| `modality`      | string     | `Licença` (padrão), `Free to play`, `Demo` |
+| `modality`      | string     | `Licença` (padrão), `Free to play`, `Demo`, `Game Pass` |
 | `platforms`     | string[]   | `PS4`, `PS5`, `Switch`, `Switch 2` |
 | `hours_to_beat` | number     | horas pra terminar (HowLongToBeat, história principal) |
+| `auto_sync`     | bool       | `true` = veio de um sync (extensão, Steam, Game Pass): os syncs atualizam e removem. `false` (padrão ao criar pela API/tela) = cadastro manual: nenhum sync mexe, nem o de tempos do IGDB; o import devolve em `manual` |
 | `installed`     | bool       | |
 | `finished`      | bool       | |
 | `abandoned`     | bool       | desistiu de jogar; não conta como pendente nas estatísticas |

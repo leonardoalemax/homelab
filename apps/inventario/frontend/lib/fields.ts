@@ -38,6 +38,13 @@ export const FIELDS: Record<Resource, Field[]> = {
       help: "Preenchido pelo sync de tempos ou pelo botão IGDB do backlog, que busca e mostra os candidatos. Também dá pra colar o id aqui (aparece na página do jogo no igdb.com).",
     },
     { name: "notes", label: "Observação", kind: "textarea", wide: true },
+    {
+      name: "auto_sync",
+      label: "Sincronizado automaticamente",
+      kind: "bool",
+      wide: true,
+      help: "Marcado: a cópia veio de um sync (extensão, Steam, Game Pass) e os syncs podem atualizá-la e removê-la. Desmarcado: só você altera, nenhum sync mexe nela (nem o de tempos do IGDB).",
+    },
   ],
   accounts: [
     { name: "name", label: "Conta", kind: "text", required: true },

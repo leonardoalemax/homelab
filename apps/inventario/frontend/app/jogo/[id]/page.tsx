@@ -120,6 +120,11 @@ export default function TitlePage() {
                         <div className="game-sub">
                           <span>{g.store}</span>
                           {g.backlog ? <Pill tone="info">No backlog</Pill> : null}
+                          {g.auto_sync ? null : (
+                            <Pill tone="neutral" title="Cadastrada à mão: só você altera, os syncs não mexem nela">
+                              Manual
+                            </Pill>
+                          )}
                         </div>
                       </div>
                     </div>

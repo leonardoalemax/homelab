@@ -126,6 +126,7 @@ type steamAccountResult struct {
 	Games   int    `json:"games"`
 	Created int    `json:"created"`
 	Updated int    `json:"updated"`
+	Manual  int    `json:"manual"` // já cadastrados à mão: o sync não mexeu
 }
 
 // importSteam: POST /api/import/steam. Corpo opcional {"steam_ids": ["..."]};
@@ -187,13 +188,16 @@ func (s *server) importSteam(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			for _, g := range f.games {
-				created, err := upsertLibraryGame(r.Context(), tx, idx, steamStore, f.player.Name, g.library())
+				out, err := upsertLibraryGame(r.Context(), tx, idx, steamStore, f.player.Name, g.library())
 				if err != nil {
 					return fmt.Errorf("%s: %w", g.Name, err)
 				}
-				if created {
+				switch out {
+				case libraryCreated:
 					res.Created++
-				} else {
+				case libraryManual:
+					res.Manual++
+				default:
 					res.Updated++
 				}
 			}

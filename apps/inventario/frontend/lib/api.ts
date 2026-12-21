@@ -22,6 +22,8 @@ export type Game = {
   gamepass_leaving_at: string | null;
   accounts: string[];
   notes: string;
+  /** veio de um sync automático (os syncs atualizam e removem); falso = cadastrada à mão */
+  auto_sync: boolean;
   updated_at: string;
 };
 

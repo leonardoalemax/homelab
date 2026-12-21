@@ -30,6 +30,7 @@ type libraryResult struct {
 	Games   int      `json:"games"`
 	Created []string `json:"created"`
 	Updated int      `json:"updated"`
+	Manual  []string `json:"manual"` // já cadastrados à mão: o sync não mexeu
 }
 
 // libraryIndex casa títulos da loja com os já cadastrados, ignorando caixa,
@@ -55,15 +56,27 @@ func loadLibraryIndex(ctx context.Context, q querier, store string, gamePass boo
 	return idx, nil
 }
 
-func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, account string, g libraryGame) (bool, error) {
+// resultado de upsertLibraryGame
+type libraryOutcome int
+
+const (
+	libraryUpdated libraryOutcome = iota
+	libraryCreated
+	libraryManual // já existe cadastrado à mão: o sync não mexe
+)
+
+func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, account string, g libraryGame) (libraryOutcome, error) {
 	title := strings.TrimSpace(strings.Join(strings.Fields(g.Title), " "))
 	if title == "" {
-		return false, errors.New("título vazio")
+		return libraryUpdated, errors.New("título vazio")
 	}
 	platforms := cleanList(g.Platforms)
-	fields := map[string]any{"store": store}
+	fields := map[string]any{"store": store, "auto_sync": true}
 
 	if existing, ok := idx[normTitle(title)]; ok {
+		if !existing.AutoSync {
+			return libraryManual, nil
+		}
 		fields["title"] = existing.Title       // mantém a grafia já cadastrada
 		fields["modality"] = existing.Modality // faz parte da chave (assinatura ou não)
 		fields["accounts"] = cleanList(append(existing.Accounts, account))
@@ -83,10 +96,14 @@ func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, 
 	}
 	raw, _ := json.Marshal(fields)
 	saved, created, err := upsert[Game](ctx, tx, raw)
-	if err == nil {
-		idx[normTitle(saved.Title)] = saved // a mesma biblioteca pode repetir o jogo (PS4 e PS5)
+	if err != nil {
+		return libraryUpdated, err
 	}
-	return created, err
+	idx[normTitle(saved.Title)] = saved // a mesma biblioteca pode repetir o jogo (PS4 e PS5)
+	if created {
+		return libraryCreated, nil
+	}
+	return libraryUpdated, nil
 }
 
 func cmp(v, def string) string {
@@ -126,7 +143,7 @@ func (s *server) importLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) importLibraryTx(ctx context.Context, store, account, accountPlatform, avatar string, games []libraryGame) (libraryResult, error) {
-	res := libraryResult{Account: account, Store: store, Games: len(games), Created: []string{}}
+	res := libraryResult{Account: account, Store: store, Games: len(games), Created: []string{}, Manual: []string{}}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		acc := map[string]any{"name": account}
 		if accountPlatform != "" {
@@ -144,13 +161,16 @@ func (s *server) importLibraryTx(ctx context.Context, store, account, accountPla
 			return err
 		}
 		for _, g := range games {
-			created, err := upsertLibraryGame(ctx, tx, idx, store, account, g)
+			out, err := upsertLibraryGame(ctx, tx, idx, store, account, g)
 			if err != nil {
 				return fmt.Errorf("%s: %w", g.Title, err)
 			}
-			if created {
+			switch out {
+			case libraryCreated:
 				res.Created = append(res.Created, strings.TrimSpace(g.Title))
-			} else {
+			case libraryManual:
+				res.Manual = append(res.Manual, strings.TrimSpace(g.Title))
+			default:
 				res.Updated++
 			}
 		}
@@ -165,6 +185,7 @@ type pruneResult struct {
 	Unlinked []string `json:"unlinked"`  // perderam a conta, mas continuam (outra conta ou dados seus)
 	Deleted  []string `json:"deleted"`   // sem conta nenhuma e sem dados seus: apagados
 	NotFound []string `json:"not_found"` // não estavam nessa loja com essa conta
+	Manual   []string `json:"manual"`    // cadastrados à mão: o sync não remove
 }
 
 // keepsUserData diz se o jogo tem algo que você marcou à mão (não some sozinho).
@@ -193,7 +214,7 @@ func (s *server) removeLibraryGames(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "store e account são obrigatórios"})
 		return
 	}
-	res := pruneResult{Account: body.Account, Store: body.Store, Unlinked: []string{}, Deleted: []string{}, NotFound: []string{}}
+	res := pruneResult{Account: body.Account, Store: body.Store, Unlinked: []string{}, Deleted: []string{}, NotFound: []string{}, Manual: []string{}}
 	ctx := r.Context()
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		idx, err := loadLibraryIndex(ctx, tx, body.Store, false)
@@ -212,6 +233,10 @@ func pruneLibrary(ctx context.Context, tx pgx.Tx, idx libraryIndex, account stri
 		g, ok := idx[normTitle(t)]
 		if !ok || !contains(g.Accounts, account) {
 			res.NotFound = append(res.NotFound, t)
+			continue
+		}
+		if !g.AutoSync {
+			res.Manual = append(res.Manual, g.Title)
 			continue
 		}
 		rest := []string{}

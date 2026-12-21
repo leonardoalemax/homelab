@@ -173,7 +173,7 @@
     if (!source.prune || !acc || !st.purchased || !st.existing) return [];
     return [...st.existing.values()]
       // cópias do Game Pass são da assinatura (a API cuida delas), não compras
-      .filter((g) => (g.accounts || []).includes(acc) && g.modality !== "Game Pass" && !st.purchased.has(inventarioNorm(g.title)))
+      .filter((g) => (g.accounts || []).includes(acc) && g.modality !== "Game Pass" && g.auto_sync !== false && !st.purchased.has(inventarioNorm(g.title))) // manuais: nenhum sync remove
       .sort((a, b) => a.title.localeCompare(b.title));
   }
   async function prune() {
@@ -299,6 +299,7 @@
       html += `<p class="ok">Sincronizado: ${r.created.length} novos, ${r.updated} atualizados em <b>${esc(r.account)}</b>.${
         st.result.ttb_sync_started ? " Buscando os tempos no IGDB…" : ""
       }</p>`;
+      if (r.manual?.length) html += `<p class="muted">${r.manual.length} já cadastrados à mão ficaram como estão: ${esc(r.manual.join(", "))}.</p>`;
       for (const n of st.notes || []) html += `<p class="ok">${esc(n)}</p>`;
     }
     if (st.games && !st.busy) {
@@ -326,6 +327,7 @@
     if (st.pruneResult) {
       const r = st.pruneResult;
       html += `<p class="ok">Removidos da conta: ${r.deleted.length} apagados, ${r.unlinked.length} mantidos (outra conta ou marcados por você).</p>`;
+      if (r.manual?.length) html += `<p class="muted">${r.manual.length} cadastrados à mão ficaram como estão: ${esc(r.manual.join(", "))}.</p>`;
     }
     body.innerHTML = html;
 

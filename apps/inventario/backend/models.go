@@ -159,18 +159,22 @@ type Game struct {
 	// "Game Pass" que estão na lista "Saindo em breve").
 	GamePassLeavingAt *time.Time `json:"gamepass_leaving_at" db:"gamepass_leaving_at"`
 	Accounts          []string   `json:"accounts" db:"accounts"`
-	Notes             string     `json:"notes" db:"notes"`
-	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at" db:"updated_at"`
+	// AutoSync: veio de um sync automático (extensão, Steam, Game Pass) e os
+	// syncs podem atualizar e remover. Falso = cadastrada à mão, só o usuário
+	// altera (nenhum sync toca, nem o do IGDB).
+	AutoSync  bool      `json:"auto_sync" db:"auto_sync"`
+	Notes     string    `json:"notes" db:"notes"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
 func (Game) view() string  { return "games_view" }
 func (Game) cols() []string {
-	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes"}
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes", "auto_sync"}
 }
 func (g *Game) vals() []any {
-	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes}
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes, g.AutoSync}
 }
 
 // Chave: título + loja + assinatura ou não. Um jogo comprado que também está
@@ -232,7 +236,7 @@ func (Game) filters(r *http.Request) ([]string, []any) {
 			b.where = append(b.where, "igdb_id IS NULL")
 		}
 	}
-	for _, col := range []string{"finished", "installed", "abandoned", "backlog"} {
+	for _, col := range []string{"finished", "installed", "abandoned", "backlog", "auto_sync"} {
 		if v, err := strconv.ParseBool(q.Get(col)); err == nil {
 			b.add(col+" = %s", v)
 		}

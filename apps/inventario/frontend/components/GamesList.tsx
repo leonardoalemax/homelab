@@ -12,7 +12,7 @@ import { IgdbLinkModal } from "./IgdbLinkModal";
 import { useTTBSync } from "./TTBSync";
 import { Button, ButtonLink, FilterTabs, KeyCard, KeyCardStack, PageHeader, Pill, PlatformBadge, SearchField, SegmentedControl, StatusToggles } from "@/ui";
 
-const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "igdb", "sort"] as const;
+const FILTERS = ["q", "platform", "store", "modality", "account", "finished", "installed", "abandoned", "backlog", "igdb", "auto_sync", "sort"] as const;
 // Progresso (instalado/terminado/abandonado), horas e IGDB são assunto do
 // backlog: a coleção não mostra nem filtra por eles.
 const PROGRESS = new Set(["igdb", "release", "-release", "finished", "installed", "abandoned", "-finished", "-installed", "-abandoned", "hours", "-hours"]);
@@ -445,6 +445,11 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
             <option value="false">Fora do backlog</option>
           </select>
         )}
+        <select aria-label="Origem" value={params.get("auto_sync") ?? ""} onChange={(e) => setFilter("auto_sync", e.target.value)}>
+          <option value="">Qualquer origem</option>
+          <option value="true">Sync automático</option>
+          <option value="false">Cadastro manual</option>
+        </select>
         <select aria-label="Ordenar" value={params.get("sort") ?? ""} onChange={(e) => setFilter("sort", e.target.value)}>
           {SORTS.filter(([v]) => (isBacklog ? v !== "-backlog" : !PROGRESS.has(v))).map(([v, l]) => (
             <option key={v} value={v}>
@@ -627,7 +632,10 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                                   <span>{a.stores.join(", ")}</span>
                                 </>
                               ) : (
-                                <span>{g.store}</span>
+                                <>
+                                  <span>{g.store}</span>
+                                  {manualPill(g)}
+                                </>
                               )}
                             </div>
                           </div>
@@ -677,7 +685,10 @@ export function GamesList({ mode }: { mode: "colecao" | "backlog" }) {
                                   <Link className="game-title" href={`/jogos/${it.id}`}>
                                     {it.title}
                                   </Link>
-                                  <div className="game-sub">{it.store}</div>
+                                  <div className="game-sub">
+                                    <span>{it.store}</span>
+                                    {manualPill(it)}
+                                  </div>
                                 </div>
                               </div>
                             </td>
@@ -723,6 +734,14 @@ const STATUS_TABS: { value: string; label: string; set: Partial<Record<"finished
 
 // ligado ao IGDB: página do jogo (todas as cópias e troféus); sem IGDB: formulário da cópia
 const gameHref = (g: Game) => (g.title_id != null ? `/jogo/${g.title_id}` : `/jogos/${g.id}`);
+
+/** Cópia cadastrada à mão: nenhum sync mexe nela. */
+const manualPill = (g: Game) =>
+  g.auto_sync ? null : (
+    <Pill tone="neutral" title="Cadastrada à mão: só você altera, os syncs não mexem nela">
+      Manual
+    </Pill>
+  );
 
 /** "Sai 31/12": a cópia do Game Pass está na lista de saída do catálogo. */
 function leavingPill(items: Game[]) {
