@@ -32,7 +32,7 @@ import (
 const (
 	gamePassModality = "Game Pass"
 	gamePassService  = "Xbox Game Pass"
-	gamePassStore    = "Microsoft Store"
+	gamePassStore    = xboxStore
 
 	siglPC      = "fdd9e2a7-0fee-49f6-ad69-4354098401ff" // todos os jogos para PC
 	siglConsole = "f6f1f99f-9b49-4ccd-b3bf-4d9767a77f5e" // todos os jogos para console

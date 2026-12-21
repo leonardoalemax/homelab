@@ -147,7 +147,7 @@ window.INVENTARIO_SOURCES = [
         : `${st.xbox.progress.rows.filter((r) => r.achievementsTotal > 0).length} jogos com conquistas · gamerscore ${Number(
         st.xbox.person.gamerscore || 0,
       ).toLocaleString("pt-BR")}. Os jogos comprados vêm do histórico de pedidos da conta Microsoft.`,
-    store: "Microsoft Store",
+    store: "Xbox Store",
     accountPlatform: "Xbox",
     match: () => location.hostname === "play.xbox.com",
     get hint() {
@@ -246,7 +246,7 @@ window.INVENTARIO_SOURCES = [
     id: "xbox-orders",
     label: "Microsoft Store",
     prune: true,
-    store: "Microsoft Store",
+    store: "Xbox Store",
     accountPlatform: "Xbox",
     match: () => location.hostname === "account.microsoft.com" && location.pathname.startsWith("/billing/orders"),
     hint: "Lendo o histórico de pedidos (últimos 7 anos)…",

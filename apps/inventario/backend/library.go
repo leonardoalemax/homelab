@@ -174,7 +174,7 @@ func keepsUserData(g Game) bool {
 
 // POST /api/import/library/remove
 //
-//	{"store": "Microsoft Store", "account": "LeuAlemax87", "titles": ["..."]}
+//	{"store": "Xbox Store", "account": "LeuAlemax87", "titles": ["..."]}
 //
 // Tira a conta dos jogos dessa loja (título normalizado). Jogo que fica sem
 // conta e não tem nada marcado por você (terminado, abandonado, backlog,

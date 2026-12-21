@@ -181,7 +181,7 @@ Filtro: `account`.
                        públicas da Microsoft (PC, console, saindo em breve) e o catálogo da loja. Com uma
                        assinatura "Xbox Game Pass" ativa em subscriptions, os jogos do plano (PC → PC;
                        Ultimate/Premium → PC e console; Essential → nenhum) entram na conta da assinatura,
-                       loja Microsoft Store, modalidade "Game Pass"; cópias "Game Pass" fora do plano/catálogo
+                       loja Xbox Store, modalidade "Game Pass"; cópias "Game Pass" fora do plano/catálogo
                        saem (como em /import/library/remove); as compradas nunca são tocadas. A extensão dispara este sync ao sincronizar o Xbox.
                        games.gamepass_leaving_at traz a data de saída nas cópias "Game Pass"
 

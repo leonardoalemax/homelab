@@ -36,7 +36,7 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
 
   Cada página guarda a lista que leu (no `chrome.storage` da extensão). A
   janela mostra **"na conta e fora das compras"**: jogos da conta escolhida, na
-  loja Microsoft Store, que não estão em nenhuma das listas lidas. **Remover**
+  loja Xbox Store, que não estão em nenhuma das listas lidas. **Remover**
   (com confirmação) chama `POST /api/import/library/remove`: o jogo perde a
   conta e, se ficar sem conta e sem nada marcado por você (terminado,
   abandonado, backlog, instalado, observação), é apagado. Leia as duas fontes

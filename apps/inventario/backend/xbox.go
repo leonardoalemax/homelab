@@ -23,7 +23,8 @@ import (
 // totais. Os jogos da conta vão por POST /api/import/library (loja "Microsoft
 // Store") e o Game Pass por POST /api/subscriptions/upsert.
 
-const xboxStore = "Microsoft Store"
+// loja dos jogos do Xbox (comprados e Game Pass, console e PC)
+const xboxStore = "Xbox Store"
 
 type xboxTitleIn struct {
 	TitleID         string     `json:"title_id"`

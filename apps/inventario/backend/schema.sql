@@ -157,6 +157,25 @@ ALTER TABLE games DROP COLUMN IF EXISTS release_date;
 CREATE INDEX IF NOT EXISTS games_platforms_idx ON games USING GIN (platforms);
 CREATE INDEX IF NOT EXISTS games_accounts_idx ON games USING GIN (accounts);
 
+-- jogos do Xbox: a loja era "Microsoft Store", agora é "Xbox Store". Se a
+-- mesma cópia já existe na Xbox Store, junta contas, consoles e marcações nela.
+UPDATE games x SET
+    accounts  = ARRAY(SELECT DISTINCT unnest(x.accounts || m.accounts)),
+    platforms = ARRAY(SELECT DISTINCT unnest(x.platforms || m.platforms)),
+    installed = x.installed OR m.installed,
+    finished  = x.finished OR m.finished,
+    abandoned = x.abandoned OR m.abandoned,
+    backlog   = x.backlog OR m.backlog,
+    notes     = concat_ws(E'\n', nullif(x.notes, ''), nullif(m.notes, '')),
+    updated_at = now()
+FROM games m
+WHERE m.store = 'Microsoft Store' AND x.store = 'Xbox Store' AND m.title = x.title
+  AND (m.modality = 'Game Pass') = (x.modality = 'Game Pass');
+DELETE FROM games m USING games x
+WHERE m.store = 'Microsoft Store' AND x.store = 'Xbox Store' AND m.title = x.title
+  AND (m.modality = 'Game Pass') = (x.modality = 'Game Pass');
+UPDATE games SET store = 'Xbox Store', updated_at = now() WHERE store = 'Microsoft Store';
+
 -- Catálogo do Game Pass (sync em POST /api/sync/gamepass, listas públicas da
 -- Microsoft). Uma linha por produto da Microsoft Store; o que sai do catálogo
 -- ganha removed_at e some da lista. leaving_at só vem para os jogos da lista
