@@ -309,3 +309,4 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ok); cur
 .gamepass-sub { margin-bottom: 20px; }
 .gamepass-sub p { margin: 0; }
 .gamepass-sub p + p { margin-top: 6px; }
+.source-ids { display: grid; gap: 2px; max-width: 220px; word-break: break-all; }

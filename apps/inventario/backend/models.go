@@ -162,19 +162,22 @@ type Game struct {
 	// AutoSync: veio de um sync automático (extensão, Steam, Game Pass) e os
 	// syncs podem atualizar e remover. Falso = cadastrada à mão, só o usuário
 	// altera (nenhum sync toca, nem o do IGDB).
-	AutoSync  bool      `json:"auto_sync" db:"auto_sync"`
-	Notes     string    `json:"notes" db:"notes"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	AutoSync bool `json:"auto_sync" db:"auto_sync"`
+	// ExternalIDs: ids na loja de origem (psn:CUSA…, psnp:UP…, ms:9N…, steam:570),
+	// gravados pelos syncs e usados para ligar ao IGDB.
+	ExternalIDs []string  `json:"external_ids" db:"external_ids"`
+	Notes       string    `json:"notes" db:"notes"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
 }
 
 func (Game) table() string { return "games" }
 func (Game) view() string  { return "games_view" }
 func (Game) cols() []string {
-	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes", "auto_sync"}
+	return []string{"title", "cover_url", "type", "modality", "store", "platforms", "hours_to_beat", "installed", "finished", "abandoned", "backlog", "igdb_id", "accounts", "notes", "auto_sync", "external_ids"}
 }
 func (g *Game) vals() []any {
-	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes, g.AutoSync}
+	return []any{g.Title, g.CoverURL, g.Type, g.Modality, g.Store, g.Platforms, g.HoursToBeat, g.Installed, g.Finished, g.Abandoned, g.Backlog, g.IgdbID, g.Accounts, g.Notes, g.AutoSync, g.ExternalIDs}
 }
 
 // Chave: título + loja + assinatura ou não. Um jogo comprado que também está
@@ -187,6 +190,7 @@ func (g *Game) normalize() {
 	g.CoverURL = blankToNil(g.CoverURL)
 	g.Platforms = cleanList(g.Platforms)
 	g.Accounts = cleanList(g.Accounts)
+	g.ExternalIDs = cleanList(g.ExternalIDs)
 	if g.Type == "" {
 		g.Type = "Digital"
 	}

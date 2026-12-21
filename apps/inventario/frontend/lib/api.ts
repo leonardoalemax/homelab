@@ -24,6 +24,8 @@ export type Game = {
   notes: string;
   /** veio de um sync automático (os syncs atualizam e removem); falso = cadastrada à mão */
   auto_sync: boolean;
+  /** ids na loja de origem (psn:CUSA…, psnp:UP…, ms:9N…, steam:570), gravados pelos syncs */
+  external_ids: string[];
   updated_at: string;
 };
 
@@ -310,3 +312,31 @@ export const searchKey = (t: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+
+/** Fonte de jogo e a ligação dela com o IGDB (GET /api/igdb-links). */
+export type IgdbSourceRow = {
+  source: "games" | "psn" | "steam" | "xbox";
+  /** loja da cópia, ou "Troféus PSN", "Conquistas Steam"… */
+  source_label: string;
+  account: string;
+  /** id da linha na fonte: cópia, NPWR…, app id da Steam, title id do Xbox */
+  key: string;
+  /** ids do jogo na loja/plataforma: psn:CUSA…, psnp:UP…, ms:9N…, steam:570 */
+  source_ids: string[];
+  name: string;
+  image_url: string | null;
+  platforms: string[];
+  /** ligação escolhida à mão (a automática não mexe) */
+  manual: boolean;
+  title_id: number | null;
+  igdb_id: number | null;
+  igdb_name: string | null;
+  igdb_cover_url: string | null;
+  igdb_url: string | null;
+  igdb_release_date: string | null;
+};
+
+export type IgdbSources = {
+  rows: IgdbSourceRow[];
+  counts: Record<IgdbSourceRow["source"], { total: number; linked: number }>;
+};

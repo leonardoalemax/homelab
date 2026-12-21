@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/jogos", label: "Coleção" },
   { href: "/trofeus", label: "Troféus" },
   { href: "/gamepass", label: "Game Pass" },
+  { href: "/igdb", label: "IGDB" },
   { href: "/contas", label: "Contas" },
   { href: "/consoles", label: "Consoles" },
   { href: "/assinaturas", label: "Assinaturas" },

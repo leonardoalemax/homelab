@@ -347,32 +347,9 @@ func (s *server) igdbLink(w http.ResponseWriter, r *http.Request) {
 		reply(w, g, err)
 		return
 	}
-	cached, err := s.cachedIGDB(ctx, []int64{*body.IgdbID})
-	if err != nil {
-		reply(w, nil, err)
+	game, err := s.igdbGame(ctx, *body.IgdbID)
+	if replyIGDBErr(w, err) {
 		return
-	}
-	game, ok := cached[*body.IgdbID]
-	if !ok {
-		var res []igdbResult
-		err = s.withIGDB(ctx, func(c *igdbClient) error {
-			var err error
-			res, err = s.fetchIGDB(ctx, c, []int64{*body.IgdbID}, nil)
-			return err
-		})
-		if errors.Is(err, errIGDBOff) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-			return
-		}
-		if err != nil {
-			reply(w, nil, fmt.Errorf("IGDB indisponível e o jogo %d não está no cache: %w", *body.IgdbID, err))
-			return
-		}
-		if len(res) == 0 {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("o IGDB não tem jogo com id %d", *body.IgdbID)})
-			return
-		}
-		game = res[0]
 	}
 	_, err = s.db.Exec(ctx, `
 		UPDATE games SET igdb_id = $2, hours_to_beat = coalesce($3, hours_to_beat), ttb_checked_at = now(), updated_at = now()
@@ -383,4 +360,54 @@ func (s *server) igdbLink(w http.ResponseWriter, r *http.Request) {
 	}
 	g, err := get[Game](ctx, s.db, id)
 	reply(w, g, err)
+}
+
+// errIGDBNotFound / errIGDBBadRequest: erros de igdbGame que viram 404/400.
+type igdbStatusErr struct {
+	code int
+	msg  string
+}
+
+func (e igdbStatusErr) Error() string { return e.msg }
+
+// igdbGame: o jogo do IGDB pelo id, do cache (titles) ou, se não estiver lá,
+// do IGDB (e grava no cache).
+func (s *server) igdbGame(ctx context.Context, igdbID int64) (igdbResult, error) {
+	cached, err := s.cachedIGDB(ctx, []int64{igdbID})
+	if err != nil {
+		return igdbResult{}, err
+	}
+	if g, ok := cached[igdbID]; ok {
+		return g, nil
+	}
+	var res []igdbResult
+	err = s.withIGDB(ctx, func(c *igdbClient) error {
+		var err error
+		res, err = s.fetchIGDB(ctx, c, []int64{igdbID}, nil)
+		return err
+	})
+	if errors.Is(err, errIGDBOff) {
+		return igdbResult{}, igdbStatusErr{http.StatusBadRequest, err.Error()}
+	}
+	if err != nil {
+		return igdbResult{}, fmt.Errorf("IGDB indisponível e o jogo %d não está no cache: %w", igdbID, err)
+	}
+	if len(res) == 0 {
+		return igdbResult{}, igdbStatusErr{http.StatusNotFound, fmt.Sprintf("o IGDB não tem jogo com id %d", igdbID)}
+	}
+	return res[0], nil
+}
+
+// replyIGDBErr responde o erro de igdbGame (true se havia erro).
+func replyIGDBErr(w http.ResponseWriter, err error) bool {
+	if err == nil {
+		return false
+	}
+	var se igdbStatusErr
+	if errors.As(err, &se) {
+		writeJSON(w, se.code, map[string]string{"error": se.msg})
+	} else {
+		reply(w, nil, err)
+	}
+	return true
 }

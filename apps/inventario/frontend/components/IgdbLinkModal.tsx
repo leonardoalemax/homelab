@@ -40,7 +40,63 @@ export function IgdbLinkModal({
   onClose: () => void;
   onLinked: (g: Game) => void;
 }) {
-  const [q, setQ] = useState(searchText(game.title).toLowerCase());
+  const subtitle = (
+    <>
+      <strong>{game.title}</strong> · {game.platforms.join(", ")}
+      {others.length ? ` (+ ${others.length} ${others.length === 1 ? "cópia" : "cópias"}: ${others.map((o) => o.title).join(", ")})` : null}
+      {game.igdb_id ? (
+        <>
+          {" "}
+          · ligado a{" "}
+          <a href={game.igdb_url ?? undefined} target="_blank" rel="noreferrer">
+            {game.igdb_name ?? `#${game.igdb_id}`}
+          </a>
+        </>
+      ) : (
+        " · sem ligação"
+      )}
+    </>
+  );
+  return (
+    <IgdbPickModal
+      name={game.title}
+      platform={game.platforms[0]}
+      currentId={game.igdb_id}
+      subtitle={subtitle}
+      note="Ao escolher, o tempo pra terminar passa a ser o do IGDB (quando ele tiver)."
+      onClose={onClose}
+      onPick={async (igdbId) => {
+        for (const g of [game, ...others]) {
+          const updated = await api<Game>(`games/${g.id}/igdb`, { method: "PUT", body: JSON.stringify({ igdb_id: igdbId }) });
+          onLinked(updated);
+        }
+      }}
+    />
+  );
+}
+
+/**
+ * Busca no IGDB (por título ou id) e chama onPick com o jogo escolhido (null =
+ * desligar). Fecha sozinho quando onPick termina sem erro.
+ */
+export function IgdbPickModal({
+  name,
+  platform,
+  currentId,
+  subtitle,
+  note,
+  onClose,
+  onPick,
+}: {
+  name: string;
+  platform?: string | null;
+  currentId: number | null;
+  subtitle: React.ReactNode;
+  note?: string;
+  onClose: () => void;
+  onPick: (igdbId: number | null) => Promise<void>;
+}) {
+  const [q, setQ] = useState(searchText(name).toLowerCase());
   const [results, setResults] = useState<Result[] | null>(null);
   const [offline, setOffline] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,10 +121,7 @@ export function IgdbLinkModal({
     setBusy(igdbId == null ? "unlink" : String(igdbId));
     setError(null);
     try {
-      for (const g of [game, ...others]) {
-        const updated = await api<Game>(`games/${g.id}/igdb`, { method: "PUT", body: JSON.stringify({ igdb_id: igdbId }) });
-        onLinked(updated);
-      }
+      await onPick(igdbId);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -81,24 +134,6 @@ export function IgdbLinkModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const subtitle = (
-    <>
-      <strong>{game.title}</strong> · {game.platforms.join(", ")}
-      {others.length ? ` (+ ${others.length} ${others.length === 1 ? "cópia" : "cópias"}: ${others.map((o) => o.title).join(", ")})` : null}
-      {game.igdb_id ? (
-        <>
-          {" "}
-          · ligado a{" "}
-          <a href={game.igdb_url ?? undefined} target="_blank" rel="noreferrer">
-            {game.igdb_name ?? `#${game.igdb_id}`}
-          </a>
-        </>
-      ) : (
-        " · sem ligação"
-      )}
-    </>
-  );
-
   return (
     <Modal
       title="Ligar ao IGDB"
@@ -107,8 +142,8 @@ export function IgdbLinkModal({
       width={680}
       footer={
         <>
-          <span className="muted small">Ao escolher, o tempo pra terminar passa a ser o do IGDB (quando ele tiver).</span>
-          {game.igdb_id ? (
+          <span className="muted small">{note}</span>
+          {currentId ? (
             <Button variant="danger" disabled={busy != null} onClick={() => link(null)}>
               {busy === "unlink" ? "Desligando…" : "Desligar"}
             </Button>
@@ -139,10 +174,10 @@ export function IgdbLinkModal({
       <ul className="igdb-results">
         {results?.length === 0 ? <li className="empty">Nada encontrado. Tente outro título, ou cole o id do jogo (aparece na página dele no igdb.com).</li> : null}
         {(results ?? []).map((r, i) => {
-          const current = r.id === game.igdb_id;
+          const current = r.id === currentId;
           return (
             <li key={r.id} className={current ? "current" : ""}>
-              <KeyCard compact title={r.name} cover={r.cover_url} platform={r.platforms[0] ?? game.platforms[0]} />
+              <KeyCard compact title={r.name} cover={r.cover_url} platform={r.platforms[0] ?? platform} />
               <div className="igdb-info">
                 <div className="igdb-name">
                   {r.name}

@@ -37,7 +37,8 @@ type xboxTitleIn struct {
 	GamerscoreTotal int        `json:"gamerscore_total"`
 	Progress        int        `json:"progress"`
 	LastPlayed      *time.Time `json:"last_played"`
-	Rank            *int       `json:"rank"` // posição na lista do Xbox (0 = jogado mais recentemente)
+	Rank            *int       `json:"rank"`       // posição na lista do Xbox (0 = jogado mais recentemente)
+	ProductID       string     `json:"product_id"` // produto na Microsoft Store (liga ao IGDB)
 }
 
 type xboxImport struct {
@@ -68,6 +69,7 @@ type xboxTitle struct {
 	TitleRef       *int64     `json:"title_ref" db:"title_ref"`
 	TitleCheckedAt *time.Time `json:"-" db:"title_checked_at"`
 	TitleManual    bool       `json:"title_manual" db:"title_manual"`
+	ProductID      string     `json:"product_id" db:"product_id"`
 }
 
 type xboxAccount struct {
@@ -140,14 +142,15 @@ func saveXboxBatch(ctx context.Context, tx pgx.Tx, in xboxImport) (int64, error)
 		}
 		b.Queue(`
 			INSERT INTO xbox_achievement_titles (account, title_id, name, icon_url, platforms, achieved, total,
-				gamerscore, gamerscore_total, progress, last_played, recent_rank, synced_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+				gamerscore, gamerscore_total, progress, last_played, recent_rank, synced_at, product_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 			ON CONFLICT (account, title_id) DO UPDATE SET name = EXCLUDED.name, icon_url = EXCLUDED.icon_url,
 				platforms = EXCLUDED.platforms, achieved = EXCLUDED.achieved, total = EXCLUDED.total,
 				gamerscore = EXCLUDED.gamerscore, gamerscore_total = EXCLUDED.gamerscore_total,
-				progress = EXCLUDED.progress, last_played = EXCLUDED.last_played, recent_rank = EXCLUDED.recent_rank, synced_at = EXCLUDED.synced_at`,
+				progress = EXCLUDED.progress, last_played = EXCLUDED.last_played, recent_rank = EXCLUDED.recent_rank, synced_at = EXCLUDED.synced_at,
+				product_id = CASE WHEN EXCLUDED.product_id <> '' THEN EXCLUDED.product_id ELSE xbox_achievement_titles.product_id END`,
 			in.Account, t.TitleID, name, icon, cleanList(t.Platforms), t.Achieved, t.Total,
-			t.Gamerscore, t.GamerscoreTotal, progress, t.LastPlayed, t.Rank, *in.StartedAt)
+			t.Gamerscore, t.GamerscoreTotal, progress, t.LastPlayed, t.Rank, *in.StartedAt, strings.TrimSpace(t.ProductID))
 	}
 	if err := tx.SendBatch(ctx, b).Close(); err != nil {
 		return 0, err

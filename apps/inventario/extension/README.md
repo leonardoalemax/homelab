@@ -56,6 +56,12 @@ Depois de editar os arquivos, clique em ↻ no card da extensão.
   validade e renovação automática). Daqui não sai nenhum jogo comprado para a
   biblioteca: ter jogado não é ter comprado (os do Game Pass vêm do catálogo).
 
+- **Ids da loja:** junto com cada jogo a extensão manda os ids dele na loja
+  (PSN: CUSA/PPSA e produto; Xbox: produto da Microsoft Store, inclusive nas
+  conquistas), que a API usa para ligar ao IGDB pelo id em vez do título.
+  Jogos já cadastrados sem esses ids aparecem em "já cadastrados" até o
+  próximo **Sincronizar**.
+
 Na janela:
 
 - **Conta no inventário:** a extensão tenta casar com o usuário logado; a escolha

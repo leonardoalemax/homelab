@@ -218,9 +218,10 @@ func (g steamGame) library() libraryGame {
 		title = fmt.Sprintf("Steam app %d", g.AppID)
 	}
 	return libraryGame{
-		Title:     title,
-		Platforms: []string{steamPlatform},
-		Modality:  "Licença",
-		CoverURL:  fmt.Sprintf("https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg", g.AppID),
+		Title:       title,
+		Platforms:   []string{steamPlatform},
+		Modality:    "Licença",
+		CoverURL:    fmt.Sprintf("https://cdn.akamai.steamstatic.com/steam/apps/%d/header.jpg", g.AppID),
+		ExternalIDs: []string{fmt.Sprintf("steam:%d", g.AppID)},
 	}
 }

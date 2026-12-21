@@ -220,7 +220,15 @@
       }
       const ex = st.existing?.get(inventarioNorm(g.title));
       if (!ex) groups.novo.push(g);
-      else if (!acc || !(ex.accounts || []).includes(acc) || g.platforms.some((p) => !(ex.platforms || []).includes(p))) groups.conta.push(g);
+      // cópia manual: o sync não mexe, então não há o que atualizar
+      else if (ex.auto_sync === false) groups.igual.push(g);
+      else if (
+        !acc ||
+        !(ex.accounts || []).includes(acc) ||
+        g.platforms.some((p) => !(ex.platforms || []).includes(p)) ||
+        (g.external_ids || []).some((id) => !(ex.external_ids || []).includes(id)) // ids da loja (ligação com o IGDB)
+      )
+        groups.conta.push(g);
       else groups.igual.push(g);
     }
     return groups;
@@ -307,7 +315,7 @@
       html += `<p>${source.summary ? esc(source.summary(st)) : `${st.games.length - g.skip.length} jogos na ${esc(source.label)}.`}</p>`;
       if (st.warning) html += `<p class="err">${esc(st.warning)}</p>`;
       if (g.novo.length) html += `<details open><summary><b>${g.novo.length}</b> novos no inventário</summary>${list(g.novo, true)}</details>`;
-      if (g.conta.length) html += `<details ${g.novo.length ? "" : "open"}><summary><b>${g.conta.length}</b> já cadastrados — ganham esta conta/console</summary>${list(g.conta, true)}</details>`;
+      if (g.conta.length) html += `<details ${g.novo.length ? "" : "open"}><summary><b>${g.conta.length}</b> já cadastrados — ganham esta conta, console ou id da loja</summary>${list(g.conta, true)}</details>`;
       if (g.skip.length) html += `<details><summary class="muted">${g.skip.length} apps ignorados (Netflix, YouTube…)</summary>${list(g.skip, false)}</details>`;
       if (g.igual.length) html += `<details><summary class="muted">${g.igual.length} já em dia</summary>${list(g.igual, false)}</details>`;
       const ex = extras();

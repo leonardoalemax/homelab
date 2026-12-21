@@ -36,3 +36,26 @@ func TestGamePassPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestExternalMatch(t *testing.T) {
+	cases := []struct {
+		id, url string
+		want    bool
+	}{
+		{"steam:570", "https://store.steampowered.com/app/570", true},
+		{"steam:570", "https://www.gog.com/game/570", false},
+		{"ms:9NBFGKQLMV33", "https://www.microsoft.com/store/p/x/9NBFGKQLMV33", true},
+		{"ms:9NBFGKQLMV33", "https://www.xbox.com/games/store/x/9NBFGKQLMV33", true},
+		{"psnp:UP0001-CUSA03349_00-ABZU", "https://store.playstation.com/en-us/product/UP0001-CUSA03349_00-ABZU", true},
+		{"psn:CUSA03349", "https://store.steampowered.com/app/1", false},
+		{"nintendo:1", "https://www.nintendo.com/", false},
+	}
+	for _, c := range cases {
+		if got := externalMatch(c.id, c.url); got != c.want {
+			t.Errorf("%s %s: %v", c.id, c.url, got)
+		}
+	}
+	if id, ok := firstExt(map[string]int64{"ms:B": 2}, []string{"ms:A", "ms:B"}); !ok || id != 2 {
+		t.Errorf("firstExt: %d %v", id, ok)
+	}
+}

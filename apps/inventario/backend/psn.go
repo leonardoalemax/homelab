@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -375,7 +376,73 @@ func (s *server) syncPSNAccount(ctx context.Context, npsso string) (syncAccountR
 		return res, err // as páginas já gravadas ficam
 	}
 	_, err = s.db.Exec(ctx, "DELETE FROM psn_trophy_titles WHERE account = $1 AND synced_at < $2", name, run)
+	if err == nil {
+		// CUSA/PPSA → NPWR: liga os troféus às cópias da coleção pelo id do jogo
+		if e := s.mapPSNTitleIDs(ctx, c, name); e != nil {
+			log.Printf("psn %s: title ids dos troféus: %v", name, e)
+		}
+	}
 	return res, err
+}
+
+// mapPSNTitleIDs pergunta à PSN o NPWR (lista de troféus) de cada title id
+// (CUSA/PPSA) das cópias da coleção desta conta e grava em psn_np_title_ids.
+// Cada title id é perguntado de novo só depois de 30 dias.
+func (s *server) mapPSNTitleIDs(ctx context.Context, c *psnClient, account string) error {
+	rows, err := s.db.Query(ctx, `
+		SELECT DISTINCT substr(e, 5) FROM games, unnest(external_ids) e
+		WHERE e LIKE 'psn:%' AND $1 = ANY(accounts)
+		  AND NOT EXISTS (SELECT 1 FROM psn_np_title_ids m WHERE m.account = $1 AND m.np_title_id = substr(e, 5)
+		                  AND m.checked_at > now() - interval '30 days')`, account)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for start := 0; start < len(ids); start += 5 { // a PSN aceita até 5 por pedido
+		chunk := ids[start:min(start+5, len(ids))]
+		var page struct {
+			Titles []struct {
+				NpTitleID    string `json:"npTitleId"`
+				TrophyTitles []struct {
+					NpCommunicationID string `json:"npCommunicationId"`
+				} `json:"trophyTitles"`
+			} `json:"titles"`
+		}
+		path := "/api/trophy/v1/users/me/titles/trophyTitles?npTitleIds=" + url.QueryEscape(strings.Join(withPSNSuffix(chunk), ","))
+		if err := c.get(ctx, path, &page); err != nil {
+			return err
+		}
+		found := map[string]string{}
+		for _, t := range page.Titles {
+			if len(t.TrophyTitles) > 0 {
+				found[strings.TrimSuffix(t.NpTitleID, "_00")] = t.TrophyTitles[0].NpCommunicationID
+			}
+		}
+		for _, id := range chunk {
+			var comm *string
+			if v, ok := found[id]; ok && v != "" {
+				comm = &v
+			}
+			if _, err := s.db.Exec(ctx, `INSERT INTO psn_np_title_ids (account, np_title_id, np_communication_id, checked_at)
+				VALUES ($1, $2, $3, now()) ON CONFLICT (account, np_title_id)
+				DO UPDATE SET np_communication_id = EXCLUDED.np_communication_id, checked_at = now()`, account, id, comm); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// a PSN quer o title id com o sufixo de versão: CUSA12345_00
+func withPSNSuffix(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id + "_00"
+	}
+	return out
 }
 
 func savePSNAccount(ctx context.Context, tx pgx.Tx, sum psnSummary, prof psnProfile) error {

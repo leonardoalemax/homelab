@@ -42,12 +42,14 @@ type trophyTable struct {
 	platform string // psn, steam, xbox
 	table    string
 	key      string
+	ext      string // SQL (alias t): ids externos do jogo, com prefixo (ver games.external_ids)
 }
 
 var trophyTables = []trophyTable{
-	{"psn", "psn_trophy_titles", "np_communication_id"},
-	{"steam", "steam_achievement_titles", "app_id"},
-	{"xbox", "xbox_achievement_titles", "title_id"},
+	{"psn", "psn_trophy_titles", "np_communication_id",
+		`ARRAY(SELECT 'psn:' || m.np_title_id FROM psn_np_title_ids m WHERE m.account = t.account AND m.np_communication_id = t.np_communication_id)`},
+	{"steam", "steam_achievement_titles", "app_id", `ARRAY['steam:' || t.app_id]`},
+	{"xbox", "xbox_achievement_titles", "title_id", `ARRAY(SELECT 'ms:' || t.product_id WHERE t.product_id <> '')`},
 }
 
 func trophyTableFor(platform string) (trophyTable, bool) {
@@ -236,28 +238,31 @@ type pendingTrophy struct {
 	key     string
 	name    string
 	checked bool
+	ext     []string // ids externos (psn:CUSA…, steam:…, ms:…)
 }
 
 // linkTrophies liga os jogos de troféus/conquistas sem título (e que não foram
 // desligados à mão), nesta ordem:
-//  1. pelo nome normalizado, contra os títulos, as cópias da coleção e os
-//     troféus já ligados (vale sempre, mesmo para quem já foi checado);
-//  2. Steam: pelo app id, nos ids externos do IGDB;
-//  3. busca do nome no IGDB (dando preferência a um candidato que já é título
+//  1. pelos ids externos, contra as cópias da coleção ligadas (o CUSA de um
+//     troféu da PSN, o app id da Steam, o produto do Xbox);
+//  2. pelo nome normalizado, contra os títulos, as cópias da coleção e os
+//     troféus já ligados (1 e 2 valem sempre, mesmo para quem já foi checado);
+//  3. pelos ids externos no IGDB (external_games);
+//  4. busca do nome no IGDB (dando preferência a um candidato que já é título
 //     de alguma cópia).
 //
-// 2 e 3 rodam uma vez por jogo (title_checked_at) e só com o IGDB configurado.
+// 3 e 4 rodam uma vez por jogo (title_checked_at) e só com o IGDB configurado.
 func (s *server) linkTrophies(ctx context.Context) (checked, linked int, err error) {
 	var pending []pendingTrophy
 	for _, t := range trophyTables {
 		rows, err := s.db.Query(ctx, fmt.Sprintf(
-			`SELECT account, %s::text, name, title_checked_at IS NOT NULL FROM %s WHERE title_ref IS NULL AND NOT title_manual`, t.key, t.table))
+			`SELECT account, %s::text, name, title_checked_at IS NOT NULL, %s FROM %s t WHERE title_ref IS NULL AND NOT title_manual`, t.key, t.ext, t.table))
 		if err != nil {
 			return 0, 0, err
 		}
 		for rows.Next() {
 			p := pendingTrophy{tbl: t}
-			if err := rows.Scan(&p.account, &p.key, &p.name, &p.checked); err != nil {
+			if err := rows.Scan(&p.account, &p.key, &p.name, &p.checked, &p.ext); err != nil {
 				rows.Close()
 				return 0, 0, err
 			}
@@ -276,6 +281,10 @@ func (s *server) linkTrophies(ctx context.Context) (checked, linked int, err err
 	if err != nil {
 		return 0, 0, err
 	}
+	byExt, err := s.titleExternalIndex(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 	set := func(p pendingTrophy, titleID *int64) error {
 		_, err := s.db.Exec(ctx, fmt.Sprintf(
 			`UPDATE %s SET title_ref = $3, title_checked_at = now() WHERE account = $1 AND %s::text = $2 AND NOT title_manual`, p.tbl.table, p.tbl.key),
@@ -286,10 +295,16 @@ func (s *server) linkTrophies(ctx context.Context) (checked, linked int, err err
 		return err
 	}
 
-	// 1) nome
+	// 1) ids externos nas cópias, 2) nome
 	var rest []pendingTrophy
 	for _, p := range pending {
 		checked++
+		if id, ok := firstExt(byExt, p.ext); ok {
+			if err := set(p, &id); err != nil {
+				return checked, linked, err
+			}
+			continue
+		}
 		if id, ok := byName[normTitle(p.name)]; ok {
 			if err := set(p, &id); err != nil {
 				return checked, linked, err
@@ -304,32 +319,30 @@ func (s *server) linkTrophies(ctx context.Context) (checked, linked int, err err
 		return checked, linked, nil
 	}
 
-	// 2) Steam pelo app id
-	var steamIDs []string
+	// 3) ids externos no IGDB
+	var extIDs []string
 	for _, p := range rest {
-		if p.tbl.platform == "steam" {
-			steamIDs = append(steamIDs, p.key)
-		}
+		extIDs = append(extIDs, p.ext...)
 	}
-	steamGame := map[string]int64{}
-	if len(steamIDs) > 0 {
+	extGame := map[string]int64{}
+	if len(extIDs) > 0 {
 		err := s.withIGDB(ctx, func(c *igdbClient) error {
 			var e error
-			steamGame, e = c.steamGames(ctx, steamIDs)
+			extGame, e = c.externalGames(ctx, extIDs)
 			return e
 		})
 		// sem os ids externos ainda dá pra achar pelo nome
 		if err != nil {
-			log.Printf("ligação de troféus: ids da Steam no IGDB: %v", err)
-			steamGame = map[string]int64{}
+			log.Printf("ligação de troféus: ids externos no IGDB: %v", err)
+			extGame = map[string]int64{}
 		}
 	}
 
-	// 3) busca por nome (uma busca por nome distinto)
+	// 4) busca por nome (uma busca por nome distinto)
 	searched := map[string][]int64{}
 	for _, p := range rest {
 		var cands []int64
-		if id, ok := steamGame[p.key]; ok && p.tbl.platform == "steam" {
+		if id, ok := firstExt(extGame, p.ext); ok {
 			cands = []int64{id}
 		} else {
 			n := normTitle(p.name)
@@ -365,6 +378,37 @@ func (s *server) linkTrophies(ctx context.Context) (checked, linked int, err err
 		}
 	}
 	return checked, linked, nil
+}
+
+// titleExternalIndex: id externo (psn:CUSA…, steam:…, ms:…) → título, pelas
+// cópias da coleção já ligadas.
+func (s *server) titleExternalIndex(ctx context.Context) (map[string]int64, error) {
+	rows, err := s.db.Query(ctx, `SELECT DISTINCT ON (e) e, title_id FROM games, unnest(external_ids) e
+		WHERE title_id IS NOT NULL ORDER BY e, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var e string
+		var id int64
+		if err := rows.Scan(&e, &id); err != nil {
+			return nil, err
+		}
+		out[e] = id
+	}
+	return out, rows.Err()
+}
+
+// firstExt: o primeiro id externo da lista que está no mapa.
+func firstExt(m map[string]int64, ids []string) (int64, bool) {
+	for _, id := range ids {
+		if v, ok := m[id]; ok {
+			return v, true
+		}
+	}
+	return 0, false
 }
 
 // titleNameIndex: nome normalizado → título, a partir dos nomes dos títulos,
@@ -426,11 +470,25 @@ func (s *server) pickTitle(ctx context.Context, cands []int64) (*int64, error) {
 	return &id, err
 }
 
-// steamGames: app id da Steam → jogo do IGDB, pelos ids externos do IGDB.
-func (c *igdbClient) steamGames(ctx context.Context, appIDs []string) (map[string]int64, error) {
+// externalGames: ids externos com prefixo da fonte (steam:570, ms:9N…,
+// psn:CUSA…, psnp:UP…) → jogo do IGDB, pelos external_games do IGDB. O uid
+// sozinho não diz a loja (o da Steam é só um número), então a URL confirma.
+func (c *igdbClient) externalGames(ctx context.Context, ids []string) (map[string]int64, error) {
+	byUID := map[string][]string{} // uid → ids com prefixo
+	var uids []string
+	for _, id := range ids {
+		_, uid, ok := strings.Cut(id, ":")
+		if !ok || uid == "" || externalSite(id) == "" {
+			continue
+		}
+		if _, seen := byUID[uid]; !seen {
+			uids = append(uids, uid)
+		}
+		byUID[uid] = append(byUID[uid], id)
+	}
 	out := map[string]int64{}
-	for start := 0; start < len(appIDs); start += 200 {
-		chunk := appIDs[start:min(start+200, len(appIDs))]
+	for start := 0; start < len(uids); start += 200 {
+		chunk := uids[start:min(start+200, len(uids))]
 		quoted := make([]string, len(chunk))
 		for i, id := range chunk {
 			b, _ := json.Marshal(id)
@@ -446,13 +504,39 @@ func (c *igdbClient) steamGames(ctx context.Context, appIDs []string) (map[strin
 			return nil, err
 		}
 		for _, r := range rows {
-			// o uid é só o número: a URL diz se o id externo é da Steam
-			if r.Game != 0 && strings.Contains(r.URL, "steampowered.com") {
-				if _, ok := out[r.UID]; !ok {
-					out[r.UID] = r.Game
+			if r.Game == 0 {
+				continue
+			}
+			for _, id := range byUID[r.UID] {
+				if _, ok := out[id]; !ok && externalMatch(id, r.URL) {
+					out[id] = r.Game
 				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// externalSite: o id tem um prefixo de loja conhecido; externalMatch: a URL do
+// external_games do IGDB é dessa loja.
+func externalSite(id string) string {
+	for _, p := range []string{"steam:", "ms:", "psn:", "psnp:"} {
+		if strings.HasPrefix(id, p) {
+			return p
+		}
+	}
+	return ""
+}
+
+func externalMatch(id, url string) bool {
+	url = strings.ToLower(url)
+	switch externalSite(id) {
+	case "steam:":
+		return strings.Contains(url, "steampowered.com")
+	case "ms:":
+		return strings.Contains(url, "microsoft.com") || strings.Contains(url, "xbox.com")
+	case "psn:", "psnp:":
+		return strings.Contains(url, "playstation.com")
+	}
+	return false
 }

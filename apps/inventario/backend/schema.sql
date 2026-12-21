@@ -103,6 +103,12 @@ BEGIN
         WHERE type = 'Digital' AND store IN ('PlayStation Store', 'Nintendo eShop', 'Microsoft Store', 'Xbox Store', 'Steam');
     END IF;
 END $$;
+-- external_ids: ids do jogo na loja de origem, com prefixo da fonte, gravados
+-- pelos syncs: psn:CUSA12345 / psn:PPSA01234 (title id), psnp:UP0001-CUSA…
+-- (produto da PS Store), ms:9NBLGGH4R315 (Microsoft Store/Xbox), steam:570.
+-- A ligação automática com o IGDB procura primeiro por eles (external_games).
+ALTER TABLE games ADD COLUMN IF NOT EXISTS external_ids TEXT[] NOT NULL DEFAULT '{}';
+CREATE INDEX IF NOT EXISTS games_external_ids_idx ON games USING gin (external_ids);
 -- sync de tempo pra terminar (IGDB): id casado e quando foi consultado
 ALTER TABLE games ADD COLUMN IF NOT EXISTS igdb_id        BIGINT;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS ttb_checked_at TIMESTAMPTZ;
@@ -340,3 +346,17 @@ ALTER TABLE xbox_achievement_titles  ADD COLUMN IF NOT EXISTS title_manual BOOLE
 CREATE INDEX IF NOT EXISTS psn_trophy_titles_title_ref_idx ON psn_trophy_titles (title_ref);
 CREATE INDEX IF NOT EXISTS steam_achievement_titles_title_ref_idx ON steam_achievement_titles (title_ref);
 CREATE INDEX IF NOT EXISTS xbox_achievement_titles_title_ref_idx ON xbox_achievement_titles (title_ref);
+
+-- ids externos dos jogos de troféus/conquistas, para a ligação automática:
+-- Xbox: produto da Microsoft Store (a extensão manda); PSN: o title id
+-- (CUSA/PPSA) de cada NPWR, perguntado à PSN a partir dos title ids das cópias
+-- da coleção (np_communication_id nulo = a PSN não tem troféus para ele).
+ALTER TABLE xbox_achievement_titles ADD COLUMN IF NOT EXISTS product_id TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS psn_np_title_ids (
+    account              TEXT NOT NULL,
+    np_title_id          TEXT NOT NULL,  -- CUSA12345 (sem o _00)
+    np_communication_id  TEXT,
+    checked_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (account, np_title_id)
+);
+CREATE INDEX IF NOT EXISTS psn_np_title_ids_comm_idx ON psn_np_title_ids (account, np_communication_id);

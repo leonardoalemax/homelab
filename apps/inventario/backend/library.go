@@ -22,6 +22,8 @@ type libraryGame struct {
 	Platforms []string `json:"platforms"`
 	Modality  string   `json:"modality"`
 	CoverURL  string   `json:"cover_url"`
+	// ids na loja (psn:CUSA…, psnp:UP…, ms:9N…, steam:570): somam aos da cópia
+	ExternalIDs []string `json:"external_ids"`
 }
 
 type libraryResult struct {
@@ -81,6 +83,7 @@ func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, 
 		fields["modality"] = existing.Modality // faz parte da chave (assinatura ou não)
 		fields["accounts"] = cleanList(append(existing.Accounts, account))
 		fields["platforms"] = cleanList(append(existing.Platforms, platforms...))
+		fields["external_ids"] = cleanList(append(append([]string{}, existing.ExternalIDs...), g.ExternalIDs...))
 		if existing.CoverURL == nil && g.CoverURL != "" {
 			fields["cover_url"] = g.CoverURL
 		}
@@ -90,6 +93,7 @@ func upsertLibraryGame(ctx context.Context, tx pgx.Tx, idx libraryIndex, store, 
 		fields["modality"] = cmp(g.Modality, "Licença")
 		fields["platforms"] = platforms
 		fields["accounts"] = []string{account}
+		fields["external_ids"] = cleanList(g.ExternalIDs)
 		if g.CoverURL != "" {
 			fields["cover_url"] = g.CoverURL
 		}

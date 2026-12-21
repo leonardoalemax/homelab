@@ -348,7 +348,8 @@ type ttbCandidate struct {
 	id       int64
 	title    string
 	igdbID   *int64
-	hasHours bool // já tem horas: só falta ligar ao IGDB
+	hasHours bool     // já tem horas: só falta ligar ao IGDB
+	ext      []string // ids na loja (psn:CUSA…, ms:…, steam:…)
 }
 
 // GET /api/sync/ttb
@@ -410,7 +411,7 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 	// voltam com retry ou se o jogo foi editado depois da última consulta (ex.:
 	// você corrigiu o igdb_id). Quem já tem horas só ganha a ligação.
 	rows, err := s.db.Query(ctx, `
-		SELECT id, title, igdb_id, hours_to_beat IS NOT NULL FROM games
+		SELECT id, title, igdb_id, hours_to_beat IS NOT NULL, external_ids FROM games
 		WHERE (hours_to_beat IS NULL OR igdb_id IS NULL) AND modality <> 'Demo' AND auto_sync
 		  AND (ttb_checked_at IS NULL OR updated_at > ttb_checked_at OR $1)
 		ORDER BY lower(title)`, retry)
@@ -420,7 +421,7 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 	var games []ttbCandidate
 	for rows.Next() {
 		var g ttbCandidate
-		if err := rows.Scan(&g.id, &g.title, &g.igdbID, &g.hasHours); err != nil {
+		if err := rows.Scan(&g.id, &g.title, &g.igdbID, &g.hasHours, &g.ext); err != nil {
 			rows.Close()
 			return err
 		}
@@ -457,12 +458,31 @@ func (s *server) syncTTB(ctx context.Context, retry bool) error {
 		return err
 	}
 
-	// 1) candidatos por jogo (igdb_id manual ou busca pelo título)
+	// 0) ids da loja (CUSA, produto da Microsoft Store, app id da Steam) nos
+	// ids externos do IGDB: casamento exato, sem depender do título
+	var extIDs []string
+	for _, g := range games {
+		if g.igdbID == nil {
+			extIDs = append(extIDs, g.ext...)
+		}
+	}
+	extGame := map[string]int64{}
+	if len(extIDs) > 0 {
+		if m, err := c.externalGames(ctx, extIDs); err != nil {
+			log.Printf("sync de tempos: ids externos no IGDB: %v", err) // segue pelo título
+		} else {
+			extGame = m
+		}
+	}
+
+	// 1) candidatos por jogo (igdb_id manual, id da loja ou busca pelo título)
 	cands := make([][]int64, len(games))
 	var allIDs []int64
 	for i, g := range games {
 		if g.igdbID != nil {
 			cands[i] = []int64{*g.igdbID}
+		} else if id, ok := firstExt(extGame, g.ext); ok {
+			cands[i] = []int64{id}
 		} else {
 			results, err := c.search(ctx, searchTitle(g.title))
 			if err != nil {

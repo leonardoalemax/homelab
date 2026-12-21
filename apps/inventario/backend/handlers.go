@@ -55,6 +55,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/titles/{id}", s.titleDetail)
 	mux.HandleFunc("GET /api/trophy-links", s.trophyLinks)
 	mux.HandleFunc("PUT /api/trophy-links", s.setTrophyLink)
+	mux.HandleFunc("GET /api/igdb-links", s.igdbSources)
+	mux.HandleFunc("PUT /api/igdb-links", s.setIGDBSource)
 	mux.HandleFunc("GET /api/sync/title-links", s.titleLinkStatus)
 	mux.HandleFunc("POST /api/sync/title-links", s.startTitleLinks)
 	mux.HandleFunc("PUT /api/games/{id}/igdb", s.igdbLink)

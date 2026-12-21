@@ -105,6 +105,10 @@ func (s *server) syncGamePassAsync() bool {
 		}
 		s.gamepass.st = st
 		s.gamepass.mu.Unlock()
+		// cópias novas na coleção: liga ao IGDB e busca os tempos, como nos outros imports
+		if err == nil && st.Library != nil && len(st.Library.Added) > 0 && igdbConfigured() {
+			s.startTTBSync(false)
+		}
 	}()
 	return true
 }
@@ -338,6 +342,7 @@ func (s *server) gamePassLibrary(ctx context.Context, tx pgx.Tx, st *gamePassSta
 			}
 			out, err := upsertLibraryGame(ctx, tx, idx, gamePassStore, sub.Account, libraryGame{
 				Title: title, Platforms: platforms, Modality: gamePassModality, CoverURL: cover,
+				ExternalIDs: []string{"ms:" + g.ProductID},
 			})
 			if err != nil {
 				return fmt.Errorf("%s: %w", title, err)

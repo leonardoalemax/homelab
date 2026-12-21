@@ -45,6 +45,7 @@ transação: se um item falhar, nada é gravado e o erro diz qual índice falhou
 | `platforms`     | string[]   | `PS4`, `PS5`, `Switch`, `Switch 2` |
 | `hours_to_beat` | number     | horas pra terminar (HowLongToBeat, história principal) |
 | `auto_sync`     | bool       | `true` = veio de um sync (extensão, Steam, Game Pass): os syncs atualizam e removem. `false` (padrão ao criar pela API/tela) = cadastro manual: nenhum sync mexe, nem o de tempos do IGDB; o import devolve em `manual` |
+| `external_ids`  | string[]   | ids na loja, com prefixo: `psn:CUSA12345`/`psn:PPSA…` (title id), `psnp:UP0001-CUSA…` (produto PS Store), `ms:9NBLGGH4R315` (Microsoft Store/Xbox), `steam:570`. Gravados pelos syncs (somam); a ligação automática com o IGDB procura primeiro por eles (`external_games` do IGDB) e só depois pelo título. Troféus PSN herdam a ligação da cópia com o mesmo CUSA (a PSN diz o NPWR de cada CUSA), conquistas do Xbox usam o `product_id` |
 | `installed`     | bool       | |
 | `finished`      | bool       | |
 | `abandoned`     | bool       | desistiu de jogar; não conta como pendente nas estatísticas |
@@ -171,6 +172,14 @@ Filtro: `account`.
                        achievements, perfect_games, games, synced_at}], titles: [{account, title_id, name,
                        icon_url, platforms, achieved, total, gamerscore, gamerscore_total, progress,
                        last_played, recent_rank}]}, mais recentes primeiro
+    GET  /api/igdb-links[?source=games|psn|steam|xbox][&q=nome][&linked=true|false]   todas as fontes de
+                       jogo e a ligação com o IGDB: {rows: [{source, source_label, account, key (id na fonte:
+                       cópia, NPWR…, app id, title id), name, image_url, platforms, manual, title_id, igdb_id,
+                       igdb_name, igdb_cover_url, igdb_url, igdb_release_date}], counts: {fonte: {total, linked}}}.
+                       Sem ligação primeiro; counts considera só q
+    PUT  /api/igdb-links   {source, account, key, igdb_id|null} liga/desliga qualquer fonte. Cópia (games):
+                       igdb_id e tempo do IGDB; troféus/conquistas: title_ref (título criado do cache/IGDB),
+                       marcado como manual
     GET  /api/gamepass  catálogo do Game Pass no Brasil: {games: [{product_id, name, cover_url, store_url, pc,
                        console, leaving_at, game_id, first_seen_at, seen_at}], subscription, synced_at}.
                        Saindo primeiro. leaving_at só nos jogos da lista "Saindo em breve" (null = TBD);

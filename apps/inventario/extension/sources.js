@@ -75,7 +75,14 @@ window.INVENTARIO_SOURCES = [
         let modality = "Licença";
         if (/DEMO|TRIAL/i.test(g.entitlementId || "") || DEMO_RE.test(title)) modality = "Demo";
         else if (g.membership && g.membership !== "NONE") modality = "PS Plus";
-        return { title, platforms: [g.platform].filter(Boolean), modality, cover_url: g.image?.url || "", skip: APP_RE.test(title) ? "app" : undefined };
+        return {
+          title,
+          platforms: [g.platform].filter(Boolean),
+          modality,
+          cover_url: g.image?.url || "",
+          external_ids: psnExternalIds(g),
+          skip: APP_RE.test(title) ? "app" : undefined,
+        };
       });
     },
   },
@@ -174,13 +181,14 @@ window.INVENTARIO_SOURCES = [
         if (!snap.owned) throw new Error(this.hint);
         if (snap.owned.ids.length < snap.owned.total) st.warning = `O Xbox mostrou ${snap.owned.ids.length} de ${snap.owned.total} jogos comprados: role a lista até o fim e clique em Recarregar.`;
         return snap.owned.ids
-          .map((id) => snap.owned.products[id])
+          .map((id) => snap.owned.products[id] && { ...snap.owned.products[id], productId: id })
           .filter(Boolean)
           .map((g) => ({
             title: cleanTitle(msTitle(g.title)),
             platforms: g.platforms.some((x) => /xbox/i.test(x)) || !g.platforms.length ? ["Xbox Series X|S"] : ["PC"],
             modality: DEMO_RE.test(g.title) ? "Demo" : "Licença",
             cover_url: (g.art || "").replace(/^http:/, "https:"),
+            external_ids: g.productId ? [`ms:${g.productId}`] : [],
             skip: APP_RE.test(cleanTitle(g.title)) ? "app" : undefined,
           }));
       }
@@ -211,6 +219,7 @@ window.INVENTARIO_SOURCES = [
         gamerscore_total: r.gamerscoreTotal || 0,
         progress: Math.round(r.completionPercent || 0),
         last_played: r.lastPlayed ? new Date(r.lastPlayed).toISOString() : null,
+        product_id: r.productId || "",
       }));
       const BATCH = 100;
       for (let i = 0; i === 0 || i < titles.length; i += BATCH) {
@@ -270,6 +279,7 @@ window.INVENTARIO_SOURCES = [
           platforms: [/windows|\(pc\)|\bpc\b/i.test(it.title) ? "PC" : "Xbox Series X|S"],
           modality: DEMO_RE.test(it.title) ? "Demo" : "Licença",
           cover_url: it.logo ? it.logo.replace(/^http:/, "https:").replace(/\?.*$/, "") : "",
+          external_ids: it.productId ? [`ms:${it.productId}`] : [],
           skip: APP_RE.test(title) || it.type === "App" ? "app" : undefined,
         });
       }
@@ -289,6 +299,16 @@ window.INVENTARIO_SOURCES = [
 ];
 
 const xboxLibraryPage = () => location.pathname.startsWith("/library");
+
+// ids da PS Store do jogo: title id (CUSA/PPSA, também vem na URL da capa) e
+// o produto (UP0001-CUSA12345_00-…). A API usa para ligar ao IGDB e aos troféus.
+function psnExternalIds(g) {
+  const out = [];
+  const tid = (g.titleId || "").match(/^(CUSA|PPSA)\d{5}/) || (g.image?.url || "").match(/\b(CUSA|PPSA)\d{5}(?=_\d\d)/);
+  if (tid) out.push(`psn:${tid[0]}`);
+  if (/^[A-Z]{2}\d{4}-/.test(g.productId || "")) out.push(`psnp:${g.productId}`);
+  return out;
+}
 
 // dispara o sync do catálogo do Game Pass na API (roda em segundo plano lá)
 async function gamePassSync(bg) {
